@@ -1,0 +1,11 @@
+{
+  "name": "pasanaku-tests",
+  "private": true,
+  "description": "Dev-only Playwright tests. The app itself has no npm/build step.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.52.0"
+  }
+}

@@ -1,3 +1,7 @@
 .claude/
 .env
 config/local.php
+node_modules/
+test-results/
+playwright-report/
+tests/.auth/
