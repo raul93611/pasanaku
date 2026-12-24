@@ -398,7 +398,7 @@ if (/Android/i.test(navigator.userAgent)) {
       await used.prompt();
       await used.userChoice;
     } catch { /* the offer expired: hide the card like a cancel */ }
-    if (!offer) setOffer(null); // keep the card if Chrome made a new offer meanwhile
+    card.hidden = !offer; // stays if Chrome made a new offer meanwhile
   });
 }
 
