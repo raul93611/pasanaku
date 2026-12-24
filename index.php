@@ -68,27 +68,9 @@ switch ($page) {
             case 'addParticipante':  PasanakuController::addParticipante();  break;
             case 'removeParticipante': PasanakuController::removeParticipante(); break;
             default:
-                // List view — show active pasanakus
-                require_once __DIR__ . '/models/Pasanaku.php';
-                require_once __DIR__ . '/models/Participante.php';
-                require_once __DIR__ . '/models/Pago.php';
-                $pageTitle  = 'Mis Pasanakus';
-                $pasanakus  = [];
-                $raw = \Pasanaku::activos();
-                foreach ($raw as &$pk) {
-                    $pk['participantes'] = \Participante::byPasanaku($pk['id']);
-                    $pk['ronda_actual']  = \Pasanaku::getRondaActual($pk['id']);
-                    $pk['pagados_ronda'] = \Pago::countPagados($pk['id'], $pk['ronda_actual']);
-                    $pk['receptor']      = null;
-                    foreach ($pk['participantes'] as $p) {
-                        if ((int)$p['orden'] === $pk['ronda_actual'] && $p['activo']) {
-                            $pk['receptor'] = $p; break;
-                        }
-                    }
-                    $pasanakus[] = $pk;
-                }
-                unset($pk);
-                require __DIR__ . '/views/dashboard/index.php';
+                // List view: same screen as the dashboard
+                require_once __DIR__ . '/controllers/DashboardController.php';
+                DashboardController::index();
                 break;
         }
         break;

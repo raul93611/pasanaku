@@ -8,27 +8,17 @@ class DashboardController {
     public static function index(): void {
         $pasanakus = Pasanaku::activos();
 
-        // Enrich each pasanaku with stats
+        // Enrich each pasanaku with what its card shows.
         foreach ($pasanakus as &$pk) {
-            $pk['participantes'] = Participante::byPasanaku($pk['id']);
-            $totalParts = count($pk['participantes']);
-            $pk['total_participantes'] = $totalParts;
-
-            $rondaActual = Pasanaku::getRondaActual($pk['id']);
-            $pk['ronda_actual'] = $rondaActual;
-
-            $pagados = Pago::countPagados($pk['id'], $rondaActual);
-            $pk['pagados_ronda'] = $pagados;
-
-            // Receptor de esta ronda (by orden == rondaActual)
-            $receptor = null;
-            foreach ($pk['participantes'] as $p) {
-                if ((int)$p['orden'] === $rondaActual && $p['activo']) {
-                    $receptor = $p;
-                    break;
-                }
-            }
-            $pk['receptor'] = $receptor;
+            $pk['participantes'] = array_values(array_filter(
+                Participante::byPasanaku($pk['id']), fn($p) => $p['activo']
+            ));
+            $prog = Pasanaku::progreso(count($pk['participantes']), array_column(Entrega::byPasanaku($pk['id']), 'ronda'));
+            $pk['completo']      = $prog['completo'];
+            $pk['entregadas']    = $prog['entregadas'];
+            $pk['ronda_actual']  = $prog['enCurso'];
+            $pk['pagados_ronda'] = $prog['enCurso'] ? Pago::countPagados($pk['id'], $prog['enCurso']) : 0;
+            $pk['receptor']      = Participante::receptor($pk['participantes'], $prog['enCurso']);
         }
         unset($pk);
 

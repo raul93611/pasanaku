@@ -2,6 +2,14 @@
 require_once __DIR__ . '/../config/database.php';
 
 class Participante {
+    /** Active participant whose turn is round $ronda, from an already-loaded list. */
+    public static function receptor(array $participantes, int $ronda): ?array {
+        foreach ($participantes as $p) {
+            if ($p['activo'] && (int)$p['orden'] === $ronda) return $p;
+        }
+        return null;
+    }
+
     public static function byPasanaku(int $pasanakuId): array {
         $stmt = getDB()->prepare(
             'SELECT pp.*, pe.nombre, pe.telefono

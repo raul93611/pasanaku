@@ -65,9 +65,14 @@ class PasanakuController {
         if (!$pasanaku) { header('Location: ?page=dashboard'); exit; }
 
         $participantes = Participante::byPasanaku($id);
-        $rondaActual   = Pasanaku::getRondaActual($id);
-        $ronda         = (int)($_GET['ronda'] ?? $rondaActual);
-        $totalRondas   = count(array_filter($participantes, fn($p) => $p['activo']));
+        $activeParticipantes = array_values(array_filter($participantes, fn($p) => $p['activo']));
+        $n = count($activeParticipantes);
+        $entregasByRonda = array_column(Entrega::byPasanaku($id), null, 'ronda');
+        $entregadasRondas = array_map('intval', array_keys($entregasByRonda));
+        ['enCurso' => $enCurso, 'completo' => $completo, 'entregadas' => $entregadas] = Pasanaku::progreso($n, $entregadasRondas);
+
+        $ronda = (int)($_GET['ronda'] ?? 0) ?: max(1, $enCurso);
+        $entregaRonda = $entregasByRonda[$ronda] ?? false;
 
         // Payment status map: participante_id => ['pagado' => bool, 'fecha' => string]
         $pagosRonda = Pago::byPasanakuRonda($id, $ronda);
@@ -75,13 +80,18 @@ class PasanakuController {
         foreach ($pagosRonda as $p) {
             $pagadosMap[$p['participante_id']] = ['pagado' => true, 'fecha' => $p['fecha_pago']];
         }
+        $pagadosCount   = count($pagosRonda);
+        $pagadosEnCurso = $ronda === $enCurso ? $pagadosCount : ($enCurso ? Pago::countPagados($id, $enCurso) : 0);
 
-        // Entrega info
-        $entregaRonda = Entrega::getRonda($id, $ronda);
-        $entregasAll  = Entrega::byPasanaku($id);
-        $entregadasRondas = array_column($entregasAll, 'ronda');
+        // Receptor of the shown round (falls back to the first active participant, as before).
+        $receptorActual = Participante::receptor($participantes, $ronda) ?? ($activeParticipantes[0] ?? null);
 
-        $pagadosCount = count($pagosRonda);
+        // Panel shown on phones: the one in the URL, else Entrega for a delivered round, else Pagos.
+        $tab = $_GET['tab'] ?? '';
+        if (!in_array($tab, ['participantes', 'pagos', 'entrega'], true)) {
+            $tab = $entregaRonda ? 'entrega' : 'pagos';
+        }
+
         $personas = Persona::all();
 
         require __DIR__ . '/../views/pasanaku/detail.php';

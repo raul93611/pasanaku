@@ -1,363 +1,366 @@
 <?php
-$pageTitle = htmlspecialchars($pasanaku['nombre']);
-$activeParticipantes = array_filter($participantes, fn($p) => $p['activo']);
-$totalActivos = count($activeParticipantes);
-$receptorActual = null;
-foreach ($activeParticipantes as $p) {
-  if ((int)$p['orden'] === $ronda) { $receptorActual = $p; break; }
-}
-if (!$receptorActual && !empty($activeParticipantes)) {
-  $receptorActual = reset($activeParticipantes);
-}
-$totalRonda = $pasanaku['monto_contribucion'] * $totalActivos;
+require_once __DIR__ . '/../layout/helpers.php';
+$pageTitle = $pasanaku['nombre'];
+$crumb     = 'Inicio';
+$backUrl   = '?page=dashboard';
+
+$pkId   = (int)$pasanaku['id'];
+$monto  = (float)$pasanaku['monto_contribucion'];
+$pozo   = $monto * $n;
 $yaEntregado = $entregaRonda !== false;
+$faltan      = $n - $pagadosCount;
+$estado      = estadoPasanaku($n, $completo, $pagadosEnCurso);
+$pendientesEntrega = $n - $entregadas;
+$fechaProx   = $n && !$completo ? fechaRonda($pasanaku['fecha_inicio'], $pasanaku['periodo'], $enCurso) : '—';
+$pctPagos    = $n ? round($pagadosCount / $n * 100) : 0;
+$tabUrl = fn(int $r) => "?page=pasanaku&action=detail&id=$pkId&ronda=$r&tab=$tab";
+
 require __DIR__ . '/../layout/header.php';
 ?>
 
-<!-- Header row -->
-<div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
-  <div style="font-size:18px;font-weight:800"><?= htmlspecialchars($pasanaku['nombre']) ?></div>
-  <span class="badge-green">
-    <i class="bi bi-circle-fill" style="font-size:7px;margin-right:4px"></i>Activo
-  </span>
-  <span class="badge-amber ms-auto"><?= formatBs($pasanaku['monto_contribucion']) ?>/ronda</span>
-  <a href="?page=pasanaku&action=edit&id=<?= $pasanaku['id'] ?>" class="btn-icon" title="Editar">
-    <i class="bi bi-pencil"></i>
-  </a>
-</div>
-
-<!-- Ronda tabs -->
-<div class="round-tabs">
-<?php for ($r = 1; $r <= $totalRondas; $r++): ?>
-  <?php $entregadaEsta = in_array($r, $entregadasRondas); ?>
-  <a href="?page=pasanaku&action=detail&id=<?= $pasanaku['id'] ?>&ronda=<?= $r ?>"
-    class="round-tab <?= $ronda === $r ? 'active' : '' ?> <?= $entregadaEsta ? 'entregada' : '' ?>">
-    <?php if ($entregadaEsta): ?>
-      <i class="bi bi-check-lg" style="color:var(--pk-green)"></i>
-    <?php endif; ?>
-    Ronda <?= $r ?>
-  </a>
-<?php endfor; ?>
-</div>
-
-<!-- 3-column grid -->
-<div class="detail-grid">
-
-  <!-- LEFT: Participantes -->
-  <div class="detail-panel">
-    <div class="panel-header">
-      <span><i class="bi bi-people"></i>Participantes</span>
-      <div class="d-flex align-items-center gap-2">
-        <span style="font-size:12px;color:var(--pk-muted);font-weight:500"><?= $totalActivos ?> personas</span>
-        <button class="btn-icon" onclick="openAddParticipante()" title="Agregar participante">
-          <i class="bi bi-person-plus"></i>
-        </button>
+<section class="pk-card d-head" data-testid="detail-head">
+  <div class="d-title-row">
+    <div style="min-width:0">
+      <h2 class="d-title"><?= e($pasanaku['nombre']) ?></h2>
+      <div class="d-sub">
+        <span><?= PERIODOS[$pasanaku['periodo']] ?? e($pasanaku['periodo']) ?></span><span aria-hidden="true">·</span>
+        <span class="num"><?= formatBs($monto) ?> por persona</span><span aria-hidden="true">·</span>
+        <span>Inicio <?= fechaCorta($pasanaku['fecha_inicio']) ?></span>
       </div>
     </div>
-
-    <div id="sortable-participants" data-pasanaku-id="<?= $pasanaku['id'] ?>">
-    <?php foreach ($participantes as $idx => $p):
-      $esReceptorRonda = ((int)$p['orden'] === $ronda);
-    ?>
-      <div class="participant-item <?= !$p['activo'] ? 'participant-inactive' : '' ?>"
-        data-part-id="<?= $p['id'] ?>">
-        <i class="bi bi-grip-vertical drag-handle <?= !$p['activo'] ? 'd-none' : '' ?>"></i>
-        <div class="p-num"><?= $p['orden'] ?></div>
-        <div style="flex:1;min-width:0">
-          <div class="p-name"><?= htmlspecialchars($p['nombre']) ?></div>
-          <?php if (!$p['activo']): ?>
-            <div class="p-date" style="color:var(--pk-danger)">Turno saltado</div>
-          <?php endif; ?>
-        </div>
-        <?php if ($esReceptorRonda && $p['activo']): ?>
-          <span class="badge-amber" style="font-size:10px">Esta ronda</span>
-        <?php endif; ?>
-        <?php if ($p['activo']): ?>
-        <form method="POST" action="?page=pasanaku&action=removeParticipante"
-          onsubmit="return confirm('¿Desactivar a <?= htmlspecialchars(addslashes($p['nombre'])) ?>? Su turno quedará saltado.')">
-          <input type="hidden" name="participante_id" value="<?= $p['id'] ?>">
-          <input type="hidden" name="pasanaku_id" value="<?= $pasanaku['id'] ?>">
-          <button class="btn-icon danger" type="submit" title="Desactivar turno">
-            <i class="bi bi-x-lg"></i>
-          </button>
-        </form>
-        <?php endif; ?>
-      </div>
-    <?php endforeach; ?>
+    <?= statusChip($estado) ?>
+  </div>
+  <div class="d-stats">
+    <div class="d-stat"><div class="eyebrow">Ronda</div><div class="v num"><?= $n ? $enCurso : 0 ?><small> / <?= $n ?></small></div></div>
+    <div class="d-stat pozo"><div class="eyebrow">Pozo por ronda</div><div class="v num"><?= formatBs($pozo) ?></div></div>
+    <div class="d-stat desk-only"><div class="eyebrow">Participantes</div><div class="v num"><?= $n ?></div></div>
+    <div class="d-stat desk-only"><div class="eyebrow">Próxima entrega</div><div class="v sm"><?= $fechaProx ?></div></div>
+  </div>
+  <?php if ($n > 0): ?>
+  <div class="d-prog">
+    <div class="pk-prog-row">
+      <span><strong><?= $entregadas ?></strong> <span class="muted">de <?= $n ?> rondas entregadas</span></span>
+      <span class="muted num"><?= round(min($entregadas, $n) / $n * 100) ?>%</span>
+    </div>
+    <div class="pk-progress" role="progressbar" aria-label="Rondas entregadas" aria-valuemin="0" aria-valuemax="<?= $n ?>" aria-valuenow="<?= $entregadas ?>">
+      <span style="width:<?= round(min($entregadas, $n) / $n * 100) ?>%"></span>
     </div>
   </div>
-
-  <!-- CENTER: Payment grid -->
-  <div class="detail-panel">
-    <div class="panel-header">
-      <span><i class="bi bi-grid-3x3-gap"></i>Estado de pagos — Ronda <?= $ronda ?></span>
-      <span style="font-size:12px;font-weight:500;color:var(--pk-muted)">
-        <span id="pagados-count"><?= $pagadosCount ?></span>/<span id="total-count"><?= $totalActivos ?></span> pagaron
-      </span>
-    </div>
-    <div class="payment-grid-wrap">
-    <?php foreach ($activeParticipantes as $p):
-      $esReceptor = ((int)$p['orden'] === $ronda);
-      $pagoInfo   = $pagadosMap[$p['id']] ?? null;
-      $pagado     = !empty($pagoInfo);
-      $fechaPago  = $pagoInfo['fecha'] ?? null;
-    ?>
-      <div class="payment-row">
-        <div style="flex:1;min-width:0">
-          <div class="payment-row-name" title="<?= htmlspecialchars($p['nombre']) ?>">
-            <?= htmlspecialchars($p['nombre']) ?>
-          </div>
-          <div class="payment-date" id="fecha-<?= $p['id'] ?>" style="font-size:10px;color:var(--pk-muted);<?= $pagado ? '' : 'display:none' ?>">
-            <?= $fechaPago ? date('d/m/Y', strtotime($fechaPago)) : '' ?>
-          </div>
-        </div>
-        <button class="pay-cell <?= $esReceptor ? ($pagado ? 'pay-paid' : 'pay-recipient') : ($pagado ? 'pay-paid' : 'pay-pending') ?>"
-          data-part-id="<?= $p['id'] ?>"
-          data-ronda="<?= $ronda ?>"
-          data-pasanaku-id="<?= $pasanaku['id'] ?>"
-          data-recipient="<?= $esReceptor ? '1' : '0' ?>"
-          title="<?= $esReceptor ? 'Receptor de esta ronda' : '' ?><?= $pagado ? ' — Pagó ✓ (clic para revertir)' : ' — Pendiente (clic para marcar pagado)' ?>">
-          <?php if ($esReceptor && !$pagado): ?>
-            <i class="bi bi-star-fill" style="font-size:12px"></i>
-          <?php elseif ($pagado): ?>
-            <i class="bi bi-check-lg"></i>
-          <?php else: ?>
-            <i class="bi bi-clock"></i>
-          <?php endif; ?>
-        </button>
-      </div>
-    <?php endforeach; ?>
-
-    <hr class="divider">
-    <div class="d-flex justify-content-between align-items-center" style="font-size:13px">
-      <span style="color:var(--pk-muted)">Recaudado</span>
-      <strong style="color:var(--pk-green)" id="recaudado-amount">
-        <?= formatBs($pagadosCount * $pasanaku['monto_contribucion']) ?>
-      </strong>
-    </div>
-    <div class="d-flex justify-content-between align-items-center mt-1" style="font-size:13px">
-      <span style="color:var(--pk-muted)">Total ronda</span>
-      <strong><?= formatBs($totalRonda) ?></strong>
-    </div>
-    <div class="progress-bar-wrap mt-2">
-      <div class="progress-bar-fill" id="pagados-pct"
-        style="width:<?= $totalActivos > 0 ? round(($pagadosCount/$totalActivos)*100) : 0 ?>%">
-      </div>
-    </div>
-
-    <?php if ($yaEntregado && !empty($entregaRonda['notas'])): ?>
-    <div class="mt-3" style="background:var(--pk-green-pale);border-left:3px solid var(--pk-green);border-radius:9px;padding:10px 12px">
-      <div style="font-size:11px;font-weight:700;color:var(--pk-green);text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px">
-        <i class="bi bi-sticky"></i> Notas de la ronda
-      </div>
-      <div style="font-size:13px;color:var(--pk-text);white-space:pre-wrap"><?= htmlspecialchars($entregaRonda['notas']) ?></div>
-    </div>
-    <?php endif; ?>
-
-    <input type="hidden" id="monto-base" value="<?= $pasanaku['monto_contribucion'] ?>">
-    </div>
+  <?php endif; ?>
+  <div class="d-actions">
+    <a href="?page=pasanaku&action=edit&id=<?= $pkId ?>" class="pk-btn pk-btn-secondary"><i class="bi bi-pencil" aria-hidden="true"></i>Editar</a>
+    <button type="button" class="pk-btn pk-btn-danger-ghost" data-open-modal="modal-cerrar" data-testid="btn-cerrar"><i class="bi bi-archive" aria-hidden="true"></i>Cerrar</button>
   </div>
+</section>
 
-  <!-- RIGHT: Delivery panel -->
-  <div class="detail-panel">
-    <div class="panel-header">
-      <span><i class="bi bi-cash-coin"></i>Entrega</span>
-    </div>
-    <div class="delivery-panel">
-      <div class="form-label-sm">Receptor — Ronda <?= $ronda ?></div>
+<?php if ($completo): ?>
+<section class="celebrate">
+  <div class="trophy"><i class="bi bi-trophy-fill" aria-hidden="true"></i></div>
+  <h3>¡Pasanaku completado!</h3>
+  <p>Las <?= $n ?> rondas fueron entregadas. Ciérralo para moverlo al historial.</p>
+  <button type="button" class="pk-btn pk-btn-light" data-open-modal="modal-cerrar"><i class="bi bi-archive" aria-hidden="true"></i>Cerrar y mover al historial</button>
+</section>
+<?php endif; ?>
 
-      <?php if ($receptorActual): ?>
-      <div class="recipient-badge">
-        <div class="recipient-avatar"><?= initials($receptorActual['nombre']) ?></div>
-        <div>
-          <div class="recipient-name"><?= htmlspecialchars($receptorActual['nombre']) ?></div>
-          <div class="recipient-sub">Ronda <?= $ronda ?></div>
-        </div>
-      </div>
-      <?php else: ?>
-      <div class="recipient-badge" style="opacity:0.6">
-        <div class="recipient-avatar">?</div>
-        <div><div class="recipient-name">Sin receptor asignado</div></div>
-      </div>
-      <?php endif; ?>
-
-      <div class="form-label-sm">Monto a entregar</div>
-      <div class="amount-display"><?= formatBs($totalRonda) ?></div>
-
-      <div class="form-label-sm mb-2">Progreso de pagos</div>
-      <div class="d-flex gap-2 mb-3 flex-wrap">
-        <span class="badge-green" id="entrega-badge-pagaron">
-          <i class="bi bi-check"></i><span id="entrega-pagaron-count"><?= $pagadosCount ?></span> pagaron
-        </span>
-        <span class="badge-amber" id="entrega-badge-pendientes">
-          <i class="bi bi-clock"></i><span id="entrega-pendientes-count"><?= $totalActivos - $pagadosCount ?></span> pendientes
-        </span>
-      </div>
-
-      <?php if ($yaEntregado): ?>
-      <div class="entrega-done-box">
-        <i class="bi bi-check-circle-fill" style="color:var(--pk-green);font-size:18px"></i>
-        <div>
-          <div style="font-size:13px;font-weight:700;color:var(--pk-green)">Entrega registrada</div>
-          <div style="font-size:11px;color:var(--pk-muted)">
-            <?= $entregaRonda['fecha_entrega'] ?? '' ?>
-          </div>
-        </div>
-      </div>
-      <?php else: ?>
-      <button class="btn-pk-primary w-100 justify-content-center" id="btn-registrar-entrega"
-        onclick="confirmarEntrega()"
-        <?= $pagadosCount < $totalActivos ? 'disabled' : '' ?>>
-        <i class="bi bi-cash-coin"></i>
-        Registrar entrega
-      </button>
-      <div id="entrega-hint" style="font-size:11px;color:var(--pk-muted);margin-top:8px;text-align:center;<?= $pagadosCount >= $totalActivos ? 'display:none' : '' ?>">
-        Faltan <span id="entrega-hint-count"><?= $totalActivos - $pagadosCount ?></span> pagos para habilitar
-      </div>
-      <?php endif; ?>
-
-      <hr class="divider">
-      <div class="form-label-sm mb-2">Notas de la ronda</div>
-      <?php if ($yaEntregado): ?>
-      <textarea class="form-control-pk" id="entrega-notas" rows="2" readonly
-        placeholder="Sin notas para esta ronda"><?= htmlspecialchars($entregaRonda['notas'] ?? '') ?></textarea>
-      <?php else: ?>
-      <textarea class="form-control-pk" id="entrega-notas" rows="2"
-        placeholder="Observaciones opcionales… (se guardan al registrar la entrega)"></textarea>
-      <?php endif; ?>
-    </div>
-  </div>
-</div>
-
-<!-- Modal: Registrar fecha de pago -->
-<div class="modal-overlay d-none" id="modal-fecha-pago">
-  <div class="modal-box" style="max-width:360px">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <div class="modal-title mb-0">Registrar pago</div>
-      <button class="btn-icon" onclick="cancelarPago()"><i class="bi bi-x-lg"></i></button>
-    </div>
-    <p style="font-size:13px;color:var(--pk-muted);margin-bottom:16px">
-      Confirma el pago de <strong id="pago-nombre-label" style="color:var(--pk-text)"></strong>
-    </p>
-    <label class="form-label-sm">Fecha de pago</label>
-    <input class="form-control-pk mt-1 mb-4" type="date" id="pago-fecha-input"
-      value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
-    <div class="d-flex gap-2 justify-content-end">
-      <button class="btn-pk-outline" onclick="cancelarPago()">Cancelar</button>
-      <button class="btn-pk-primary" onclick="confirmarPago()">
-        <i class="bi bi-check-lg"></i> Confirmar pago
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal: Confirmar entrega -->
-<?php if ($receptorActual && !$yaEntregado): ?>
-<div class="modal-overlay d-none" id="modal-entrega">
-  <div class="modal-box">
-    <div class="modal-title">Confirmar entrega</div>
-    <p style="font-size:14px;color:var(--pk-muted)">
-      ¿Confirmas la entrega de
-      <strong style="color:var(--pk-green)"><?= formatBs($totalRonda) ?></strong>
-      a <strong><?= htmlspecialchars($receptorActual['nombre']) ?></strong>
-      correspondiente a la Ronda <?= $ronda ?>?
-    </p>
-    <div class="d-flex gap-2 justify-content-end mt-3">
-      <button class="btn-pk-outline" onclick="cancelarEntrega()">Cancelar</button>
-      <button class="btn-pk-primary"
-        onclick="submitEntrega(<?= $pasanaku['id'] ?>, <?= $receptorActual['id'] ?>, <?= $ronda ?>)">
-        <i class="bi bi-check-lg"></i>Confirmar
-      </button>
-    </div>
-  </div>
+<?php if ($n > 0): ?>
+<div class="rounds-row">
+  <div class="rounds-label"><span class="eyebrow">Rondas</span><span class="eyebrow"><?= $entregadas ?>/<?= $n ?> entregadas</span></div>
+  <nav class="rounds" aria-label="Seleccionar ronda">
+    <?php for ($r = 1; $r <= $n; $r++):
+      $done = in_array($r, $entregadasRondas, true);
+      $cur  = !$done && $r === $enCurso;
+      $cls  = $done ? 'done' : ($cur ? 'current' : 'future'); ?>
+      <a href="<?= $tabUrl($r) ?>" class="rchip <?= $cls ?>" data-testid="rchip-<?= $r ?>"
+        aria-current="<?= $ronda === $r ? 'true' : 'false' ?>"
+        aria-label="Ronda <?= $r ?><?= $done ? ', entregada' : ($cur ? ', en curso' : '') ?>">
+        <?php if ($done): ?><i class="bi bi-check-circle-fill" aria-hidden="true"></i><?php endif; ?>
+        <?php if ($cur): ?><span class="pulse" aria-hidden="true"></span><?php endif; ?>
+        Ronda <?= $r ?>
+      </a>
+    <?php endfor; ?>
+  </nav>
 </div>
 <?php endif; ?>
 
-<!-- Modal: Agregar participante -->
-<div class="modal-overlay d-none" id="modal-add-participante">
-  <div class="modal-box">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <div class="modal-title mb-0">Agregar participantes</div>
-      <button class="btn-icon" onclick="closeModal('modal-add-participante')"><i class="bi bi-x-lg"></i></button>
-    </div>
-    <?php
-    $partPersonaIds = array_column($participantes, 'persona_id');
-    $disponibles = array_filter($personas, fn($p) => !in_array($p['id'], $partPersonaIds));
-    ?>
-    <?php if (empty($disponibles)): ?>
-      <p style="font-size:13px;color:var(--pk-muted);text-align:center;padding:16px 0">
-        Todas las personas del directorio ya están en este pasanaku.
-      </p>
-      <div class="d-flex justify-content-end">
-        <button type="button" class="btn-pk-outline" onclick="closeModal('modal-add-participante')">Cerrar</button>
+<div class="seg-wrap" style="<?= $n ? '' : 'margin-top:14px' ?>">
+  <div class="seg" role="group" aria-label="Sección" data-testid="seg">
+    <button type="button" data-panel="participantes" aria-pressed="<?= $tab === 'participantes' ? 'true' : 'false' ?>">Participantes</button>
+    <button type="button" data-panel="pagos" aria-pressed="<?= $tab === 'pagos' ? 'true' : 'false' ?>">Pagos<?php if ($n): ?> <span class="seg-count num" data-testid="seg-count"><?= $pagadosCount ?>/<?= $n ?></span><?php endif; ?></button>
+    <button type="button" data-panel="entrega" aria-pressed="<?= $tab === 'entrega' ? 'true' : 'false' ?>">Entrega</button>
+  </div>
+</div>
+
+<div class="panels">
+
+  <!-- PARTICIPANTES -->
+  <div class="panel <?= $tab === 'participantes' ? 'is-active' : '' ?>" data-panel-name="participantes" data-testid="panel-participantes">
+    <section class="pk-card panel-card">
+      <div class="panel-head">
+        <h3><i class="bi bi-people" aria-hidden="true"></i>Participantes</h3>
+        <div class="tools">
+          <span class="muted num"><?= $n ?> <?= $n === 1 ? 'persona' : 'personas' ?></span>
+          <button type="button" class="icon-btn" data-open-modal="modal-add-participante" aria-label="Agregar participantes"><i class="bi bi-person-plus"></i></button>
+        </div>
       </div>
-    <?php else: ?>
-    <form method="POST" action="?page=pasanaku&action=addParticipante">
-      <input type="hidden" name="pasanaku_id" value="<?= $pasanaku['id'] ?>">
-      <div class="form-label-sm mb-2">Selecciona una o más personas</div>
-      <div style="max-height:260px;overflow-y:auto;border:1.5px solid var(--pk-border);border-radius:9px;padding:4px">
-        <?php foreach ($disponibles as $persona): ?>
-        <label style="display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer;border-radius:7px;font-size:13px;transition:background 0.1s"
-          onmouseover="this.style.background='var(--pk-surface)'" onmouseout="this.style.background=''">
-          <input type="checkbox" name="persona_ids[]" value="<?= $persona['id'] ?>"
-            style="width:16px;height:16px;accent-color:var(--pk-green);flex-shrink:0"
-            onchange="updateAddCount()">
-          <div class="user-avatar" style="width:28px;height:28px;font-size:11px;flex-shrink:0">
-            <?= initials($persona['nombre']) ?>
+      <?php if (!$participantes): ?>
+        <div data-testid="empty-participantes">
+          <?= emptyState('bi-person-plus', 'Aún no hay participantes', 'Agrega a las personas del grupo para empezar las rondas.',
+            '<button type="button" class="pk-btn pk-btn-primary" data-open-modal="modal-add-participante"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar participantes</button>', 'compact') ?>
+        </div>
+      <?php else: ?>
+        <div class="panel-hint"><i class="bi bi-grip-vertical" aria-hidden="true"></i>Arrastra desde el ícono para cambiar el orden de entrega</div>
+        <div class="prow-list" id="sortable-participants" data-pasanaku-id="<?= $pkId ?>">
+        <?php foreach ($participantes as $p):
+          $orden = (int)$p['orden'];
+          $recibio = $p['activo'] && isset($entregasByRonda[$orden]);
+          $esRonda = $p['activo'] && $orden === $ronda; ?>
+          <div class="prow <?= $p['activo'] ? '' : 'is-inactive' ?> <?= $recibio ? 'received' : '' ?>" data-part-id="<?= (int)$p['id'] ?>">
+            <?php if ($p['activo']): ?>
+              <button type="button" class="handle" aria-label="Arrastrar para mover a <?= e($p['nombre']) ?>"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+            <?php else: ?>
+              <span class="handle locked"><i class="bi bi-slash-circle" aria-hidden="true"></i></span>
+            <?php endif; ?>
+            <span class="p-ord num"><?= $orden ?></span>
+            <?= avatar($p['nombre']) ?>
+            <div class="p-body">
+              <div class="p-name ellipsis" title="<?= e($p['nombre']) ?>"><?= e($p['nombre']) ?></div>
+              <div class="p-sub">
+                <?php if (!$p['activo']): ?>
+                  <span class="text-red">Turno saltado</span>
+                <?php elseif ($recibio): ?>
+                  <span>Recibió · <?= fechaCorta($entregasByRonda[$orden]['fecha_entrega']) ?></span>
+                <?php else: ?>
+                  <span>Recibe · <?= fechaRonda($pasanaku['fecha_inicio'], $pasanaku['periodo'], $orden) ?></span>
+                <?php endif; ?>
+                <?php if ($esRonda): ?><span class="chip badge-ronda">Esta ronda</span><?php endif; ?>
+              </div>
+            </div>
+            <?php if ($p['activo']): ?>
+              <button type="button" class="icon-btn danger" data-remove-part="<?= (int)$p['id'] ?>" data-nombre="<?= e($p['nombre']) ?>" aria-label="Saltar el turno de <?= e($p['nombre']) ?>"><i class="bi bi-x-lg"></i></button>
+            <?php endif; ?>
           </div>
-          <span style="font-weight:600"><?= htmlspecialchars($persona['nombre']) ?></span>
-          <?php if ($persona['telefono']): ?>
-          <span style="color:var(--pk-muted);font-size:11px;margin-left:auto"><?= htmlspecialchars($persona['telefono']) ?></span>
+        <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </section>
+  </div>
+
+  <!-- PAGOS -->
+  <div class="panel <?= $tab === 'pagos' ? 'is-active' : '' ?>" data-panel-name="pagos" data-testid="panel-pagos">
+    <section class="pk-card panel-card" id="pagos-panel" data-total="<?= $n ?>" data-monto="<?= $monto ?>" data-en-curso="<?= $ronda === $enCurso ? '1' : '0' ?>">
+      <div class="panel-head">
+        <h3><i class="bi bi-wallet2" aria-hidden="true"></i>Pagos<?= $n ? ' · Ronda ' . $ronda : '' ?></h3>
+        <?php if ($n): ?><span class="muted num" data-testid="pagos-count"><?= $pagadosCount ?> de <?= $n ?> pagaron</span><?php endif; ?>
+      </div>
+      <?php if (!$n): ?>
+        <?= emptyState('bi-wallet2', 'Sin pagos que registrar', 'Los pagos aparecerán cuando agregues participantes.', '', 'compact') ?>
+      <?php else: ?>
+        <?php if ($yaEntregado): ?>
+          <div class="panel-hint"><i class="bi bi-check-circle" aria-hidden="true"></i>Ronda entregada</div>
+        <?php endif; ?>
+        <div>
+        <?php foreach ($activeParticipantes as $p):
+          $pid = (int)$p['id'];
+          $pagado = !empty($pagadosMap[$pid]);
+          $fecha = $pagadosMap[$pid]['fecha'] ?? null;
+          $esReceptor = (int)$p['orden'] === $ronda; ?>
+          <div class="pay-row" data-testid="pay-row-<?= $pid ?>">
+            <?= avatar($p['nombre']) ?>
+            <div class="p-body">
+              <div class="p-name ellipsis" title="<?= e($p['nombre']) ?>"><?= e($p['nombre']) ?></div>
+              <div class="p-sub">
+                <?php if ($esReceptor): ?><span class="text-amber">Recibe esta ronda</span>
+                <?php else: ?><span class="num">Aporte <?= formatBs($monto) ?></span><?php endif; ?>
+                <span class="pay-date" <?= $pagado ? '' : 'hidden' ?>><?= $fecha ? 'Pagó el ' . date('d/m/Y', strtotime($fecha)) : '' ?></span>
+              </div>
+            </div>
+            <button type="button" class="pay-toggle" role="switch" aria-checked="<?= $pagado ? 'true' : 'false' ?>"
+              aria-label="Pago de <?= e($p['nombre']) ?>"
+              data-part-id="<?= $pid ?>" data-ronda="<?= $ronda ?>" data-pasanaku-id="<?= $pkId ?>">
+              <?php if ($pagado): ?><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Pagado
+              <?php else: ?><i class="bi bi-circle" aria-hidden="true"></i>Pendiente<?php endif; ?>
+            </button>
+          </div>
+        <?php endforeach; ?>
+        </div>
+        <div class="pay-total">
+          <div class="row-between"><span class="muted">Recaudado</span><span class="big num" id="recaudado-amount"><?= formatBs($pagadosCount * $monto) ?></span></div>
+          <div class="row-between"><span class="muted">Total de la ronda</span><strong class="num"><?= formatBs($pozo) ?></strong></div>
+          <div class="pk-progress <?= $faltan > 0 ? 'amber' : '' ?>" style="margin-top:10px" role="progressbar" aria-label="Pagos recibidos" aria-valuemin="0" aria-valuemax="<?= $n ?>" aria-valuenow="<?= $pagadosCount ?>">
+            <span id="pagos-pct" style="width:<?= $pctPagos ?>%"></span>
+          </div>
+        </div>
+      <?php endif; ?>
+    </section>
+  </div>
+
+  <!-- ENTREGA -->
+  <div class="panel <?= $tab === 'entrega' ? 'is-active' : '' ?>" data-panel-name="entrega" data-testid="panel-entrega">
+    <section class="pk-card panel-card">
+      <div class="panel-head"><h3><i class="bi bi-cash-coin" aria-hidden="true"></i>Entrega<?= $n ? ' · Ronda ' . $ronda : '' ?></h3></div>
+      <?php if (!$n): ?>
+        <?= emptyState('bi-cash-coin', 'Sin receptor todavía', 'La entrega se habilita cuando el pasanaku tenga participantes.', '', 'compact') ?>
+      <?php else: ?>
+      <div class="ent">
+        <div class="rcp">
+          <div class="rcp-top">
+            <?= $receptorActual ? avatar($receptorActual['nombre'], 'lg') : '<span class="avatar lg" style="background:var(--line-2)">?</span>' ?>
+            <div style="min-width:0">
+              <div class="eyebrow">Receptor de la ronda <?= $ronda ?></div>
+              <div class="rcp-name"><?= $receptorActual ? e($receptorActual['nombre']) : 'Sin receptor asignado' ?></div>
+            </div>
+          </div>
+          <div class="rcp-amt">
+            <div><div class="eyebrow">Monto a entregar</div><div class="v num"><?= formatBs($pozo) ?></div></div>
+            <span class="muted" style="font-size:12.5px"><?= $yaEntregado ? fechaCorta($entregaRonda['fecha_entrega']) : fechaRonda($pasanaku['fecha_inicio'], $pasanaku['periodo'], $ronda) ?></span>
+          </div>
+        </div>
+
+        <?php if ($yaEntregado): ?>
+          <div class="done-block"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <div><strong>Entrega registrada</strong><span class="muted" style="font-size:13px">El <?= fechaCorta($entregaRonda['fecha_entrega']) ?></span></div>
+          </div>
+          <div>
+            <div class="eyebrow" style="margin-bottom:6px">Notas de la ronda</div>
+            <?php if (!empty($entregaRonda['notas'])): ?>
+              <div class="notes-ro" data-testid="entrega-notas-ro"><?= e($entregaRonda['notas']) ?></div>
+            <?php else: ?>
+              <div class="notes-ro muted">Sin notas.</div>
+            <?php endif; ?>
+          </div>
+          <?php if (!$completo && $ronda !== $enCurso): ?>
+            <a href="<?= $tabUrl($enCurso) ?>" class="pk-btn pk-btn-secondary">Ir a la ronda en curso (<?= $enCurso ?>)<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
           <?php endif; ?>
+        <?php else: ?>
+          <div>
+            <div class="pk-prog-row">
+              <span><strong class="num" id="entrega-pagados"><?= $pagadosCount ?> de <?= $n ?></strong> <span class="muted">pagos recibidos</span></span>
+              <?php if ($faltan > 0): ?><span class="chip chip-amber" data-testid="entrega-faltan">Faltan <?= $faltan ?></span>
+              <?php else: ?><span class="chip chip-green" data-testid="entrega-faltan"><i class="bi bi-check-lg" aria-hidden="true"></i>Completo</span><?php endif; ?>
+            </div>
+            <div class="pk-progress <?= $faltan > 0 ? 'amber' : '' ?>" role="progressbar" aria-label="Pagos recibidos" aria-valuemin="0" aria-valuemax="<?= $n ?>" aria-valuenow="<?= $pagadosCount ?>">
+              <span id="entrega-pct" style="width:<?= $pctPagos ?>%"></span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="entrega-notas">Notas de la ronda <span class="opt">(opcional)</span></label>
+            <textarea id="entrega-notas" class="input" rows="3" placeholder="Ej: Se entregó en efectivo en la oficina."></textarea>
+          </div>
+          <button type="button" class="pk-btn pk-btn-primary pk-btn-lg pk-btn-block" id="btn-registrar-entrega" <?= ($faltan > 0 || !$receptorActual) ? 'disabled' : '' ?>>
+            <i class="bi bi-cash-coin" aria-hidden="true"></i>Registrar entrega
+          </button>
+          <p class="hint" id="entrega-hint" style="margin:-6px 0 0;text-align:center" <?= $faltan > 0 ? '' : 'hidden' ?>>
+            Se habilita cuando todos hayan pagado (<?= $faltan ?> <?= $faltan === 1 ? 'pendiente' : 'pendientes' ?>).
+          </p>
+        <?php endif; ?>
+      </div>
+      <?php endif; ?>
+    </section>
+  </div>
+</div>
+
+<!-- Sheet: fecha de pago -->
+<?= sheetOpen('modal-fecha-pago', 'form') ?>
+    <h2 id="modal-fecha-pago-title">Registrar pago</h2><p>Confirma el pago de <strong id="pago-nombre-label"></strong> en la ronda <?= $ronda ?>.</p>
+    <?= sheetHeadEnd() ?>
+    <div class="field">
+      <label for="pago-fecha-input">Fecha de pago</label>
+      <input class="input" type="date" id="pago-fecha-input" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required>
+    </div>
+    <div class="sheet-foot">
+      <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
+      <button type="submit" class="pk-btn pk-btn-primary" data-testid="confirm-pago" data-autofocus><i class="bi bi-check-lg" aria-hidden="true"></i>Confirmar pago</button>
+    </div>
+<?= sheetClose() ?>
+
+<?php if ($receptorActual && !$yaEntregado): ?>
+<!-- Sheet: confirmar entrega -->
+<?= sheetOpen('modal-entrega', 'div') ?>
+    <h2 id="modal-entrega-title">Confirmar entrega</h2>
+    <p>Se marcará la ronda <?= $ronda ?> como entregada.</p>
+    <?= sheetHeadEnd() ?>
+    <dl class="kv">
+      <div><dt>Receptor</dt><dd><?= e($receptorActual['nombre']) ?></dd></div>
+      <div><dt>Monto</dt><dd class="num" style="color:var(--g-700)"><?= formatBs($pozo) ?></dd></div>
+      <div><dt>Ronda</dt><dd><?= $ronda ?> de <?= $n ?></dd></div>
+      <div><dt>Fecha</dt><dd><?= fechaCorta(date('Y-m-d')) ?></dd></div>
+    </dl>
+    <div data-notes-preview hidden>
+      <div class="eyebrow" style="margin:14px 0 6px">Notas</div>
+      <div class="notes-ro"></div>
+    </div>
+    <div class="sheet-foot">
+      <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
+      <button type="button" class="pk-btn pk-btn-primary" data-testid="confirm-entrega"
+        data-pasanaku-id="<?= $pkId ?>" data-part-id="<?= (int)$receptorActual['id'] ?>" data-ronda="<?= $ronda ?>"
+        data-resumen="<?= e($receptorActual['nombre'] . ' recibió ' . formatBs($pozo)) ?>">
+        <i class="bi bi-check-lg" aria-hidden="true"></i>Confirmar entrega
+      </button>
+    </div>
+<?= sheetClose() ?>
+<?php endif; ?>
+
+<!-- Sheet: cerrar pasanaku -->
+<?= sheetOpen('modal-cerrar', 'form', 'method="POST" action="?page=pasanaku&action=finalizar" data-loading="Cerrando…"') ?>
+    <h2 id="modal-cerrar-title">Cerrar pasanaku</h2>
+    <?php if ($completo): ?><p>Se moverá al historial en modo solo lectura.</p><?php endif; ?>
+    <?= sheetHeadEnd() ?>
+    <input type="hidden" name="id" value="<?= $pkId ?>">
+    <?php if (!$completo): ?>
+      <div class="pk-alert pk-alert-amber"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <div><?= $n === 0 ? 'Este pasanaku no tiene participantes.' : ($pendientesEntrega === 1 ? 'Aún queda 1 ronda sin entregar.' : "Aún quedan $pendientesEntrega rondas sin entregar.") ?>
+        Al cerrarlo se moverá al historial y ya no podrás registrar pagos ni entregas.</div>
+      </div>
+    <?php endif; ?>
+    <div class="sheet-foot">
+      <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
+      <button type="submit" class="pk-btn <?= $completo ? 'pk-btn-primary' : 'pk-btn-danger' ?>" data-testid="confirm-cerrar"><i class="bi bi-archive" aria-hidden="true"></i>Cerrar pasanaku</button>
+    </div>
+<?= sheetClose() ?>
+
+<!-- Sheet: saltar turno -->
+<?= sheetOpen('modal-remove-part', 'form', 'method="POST" action="?page=pasanaku&action=removeParticipante" data-loading="Guardando…"') ?>
+    <h2 id="modal-remove-part-title">Saltar turno</h2><p>¿Desactivar a <strong data-nombre></strong>? Su turno quedará saltado.</p>
+    <?= sheetHeadEnd() ?>
+    <input type="hidden" name="participante_id">
+    <input type="hidden" name="pasanaku_id" value="<?= $pkId ?>">
+    <div class="sheet-foot">
+      <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
+      <button type="submit" class="pk-btn pk-btn-danger"><i class="bi bi-person-dash" aria-hidden="true"></i>Desactivar</button>
+    </div>
+<?= sheetClose() ?>
+
+<!-- Sheet: agregar participantes -->
+<?php
+$partPersonaIds = array_column($participantes, 'persona_id');
+$disponibles = array_filter($personas, fn($p) => !in_array($p['id'], $partPersonaIds));
+?>
+<?= sheetOpen('modal-add-participante', 'form', 'method="POST" action="?page=pasanaku&action=addParticipante" data-loading="Agregando…"') ?>
+    <h2 id="modal-add-participante-title">Agregar participantes</h2><p>Se agregan al final del orden de entrega.</p>
+    <?= sheetHeadEnd() ?>
+    <input type="hidden" name="pasanaku_id" value="<?= $pkId ?>">
+    <?php if (!$disponibles): ?>
+      <div class="pk-alert pk-alert-gray"><i class="bi bi-info-circle" aria-hidden="true"></i>
+        <div>Todas las personas del directorio ya están en este pasanaku. <a href="?page=personas">Agregar personas</a></div>
+      </div>
+      <div class="sheet-foot"><button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cerrar</button></div>
+    <?php else: ?>
+      <div class="pick-list">
+        <?php foreach ($disponibles as $persona): ?>
+        <label class="pick">
+          <input type="checkbox" class="check" name="persona_ids[]" value="<?= (int)$persona['id'] ?>">
+          <?= avatar($persona['nombre'], 'sm') ?>
+          <span class="ellipsis" style="flex:1;font-weight:600"><?= e($persona['nombre']) ?></span>
+          <?php if ($persona['telefono']): ?><span class="hint num"><?= e($persona['telefono']) ?></span><?php endif; ?>
         </label>
         <?php endforeach; ?>
       </div>
-      <div style="font-size:12px;color:var(--pk-muted);margin-top:8px" id="add-count-label">
-        Ninguna seleccionada
+      <p class="hint" id="add-count-label" style="margin:8px 2px 0">Ninguna seleccionada</p>
+      <div class="sheet-foot">
+        <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
+        <button type="submit" class="pk-btn pk-btn-primary" id="btn-add-submit" disabled><i class="bi bi-person-plus" aria-hidden="true"></i>Agregar</button>
       </div>
-      <div class="d-flex gap-2 justify-content-end mt-3">
-        <button type="button" class="btn-pk-outline" onclick="closeModal('modal-add-participante')">Cancelar</button>
-        <button type="submit" class="btn-pk-primary" id="btn-add-submit" disabled>
-          <i class="bi bi-person-plus"></i> <span id="btn-add-label">Agregar</span>
-        </button>
-      </div>
-    </form>
     <?php endif; ?>
-  </div>
-</div>
-
-<script>
-function updateAddCount() {
-  const checked = document.querySelectorAll('#modal-add-participante input[type=checkbox]:checked');
-  const n = checked.length;
-  document.getElementById('add-count-label').textContent =
-    n === 0 ? 'Ninguna seleccionada' : n === 1 ? '1 persona seleccionada' : n + ' personas seleccionadas';
-  document.getElementById('btn-add-submit').disabled = n === 0;
-  document.getElementById('btn-add-label').textContent = n > 1 ? 'Agregar ' + n : 'Agregar';
-}
-</script>
-
-<!-- Finalizar pasanaku -->
-<?php
-$todasEntregadas = count($entregadasRondas) >= $totalRondas && $totalRondas > 0;
-if ($todasEntregadas && $pasanaku['estado'] === 'activo'):
-?>
-<div class="mt-4 p-3" style="background:var(--pk-amber-pale);border:1px solid #FDE68A;border-radius:12px">
-  <div style="font-size:14px;font-weight:700;margin-bottom:8px">
-    <i class="bi bi-trophy me-2" style="color:var(--pk-amber-dark)"></i>
-    ¡Todas las rondas completadas!
-  </div>
-  <p style="font-size:13px;color:var(--pk-muted);margin-bottom:12px">
-    Puedes finalizar este pasanaku y moverlo al historial.
-  </p>
-  <form method="POST" action="?page=pasanaku&action=finalizar"
-    onsubmit="return confirm('¿Finalizar y archivar este pasanaku?')">
-    <input type="hidden" name="id" value="<?= $pasanaku['id'] ?>">
-    <button class="btn-pk-primary" type="submit">
-      <i class="bi bi-archive"></i> Finalizar pasanaku
-    </button>
-  </form>
-</div>
-<?php endif; ?>
+<?= sheetClose() ?>
 
 <?php require __DIR__ . '/../layout/footer.php'; ?>
