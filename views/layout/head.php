@@ -9,6 +9,9 @@ require_once __DIR__ . '/helpers.php';
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#FFFFFF">
   <title><?= e($pageTitle ?? 'Pasanaku') ?> — Pasanaku</title>
+  <?php // Sent with cookies: some hosts put a cookie check in front of every file. ?>
+  <link rel="manifest" href="<?= BASE_URL ?>manifest.json" crossorigin="use-credentials">
+  <link rel="icon" type="image/png" sizes="192x192" href="<?= BASE_URL ?>assets/icons/pasanaku-icono-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">

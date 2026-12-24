@@ -45,6 +45,18 @@ $nombre = $admin['nombre'] ?? ($_SESSION['admin_nombre'] ?? 'Admin');
     <button type="submit" class="pk-btn pk-btn-primary pk-btn-block"><i class="bi bi-shield-check" aria-hidden="true"></i>Cambiar contraseña</button>
   </form>
 
+  <?php // Shown by app.js when Chrome on Android offers the install. ?>
+  <section class="pk-card form-sec" id="install-card" data-testid="install-card" hidden>
+    <div class="install-top">
+      <img src="<?= BASE_URL ?>assets/icons/pasanaku-icono-192.png" width="48" height="48" alt="">
+      <div style="min-width:0">
+        <h3>Instala Pasanaku en tu teléfono</h3>
+        <p>Ábrelo desde tu pantalla de inicio, como una app.</p>
+      </div>
+    </div>
+    <button type="button" class="pk-btn pk-btn-primary pk-btn-block" id="btn-instalar"><i class="bi bi-download" aria-hidden="true"></i>Instalar app</button>
+  </section>
+
   <a href="?page=logout" class="pk-btn pk-btn-danger-ghost pk-btn-block" style="margin-top:12px"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Cerrar sesión</a>
 </div>
 

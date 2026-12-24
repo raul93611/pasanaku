@@ -2,7 +2,7 @@
 
 Install Pasanaku on an Android phone from Perfil, with its own icon and full-screen window.
 
-**Status:** `planned`
+**Status:** `built`
 
 ## Where it fits
 
