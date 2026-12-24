@@ -378,6 +378,30 @@ function initLogin() {
   });
 }
 
+// ── INSTALL (Chrome on Android) ─────────────────────────────────────────────
+// Listeners are registered right away: Chrome can offer the install early.
+if (/Android/i.test(navigator.userAgent)) {
+  const card = document.getElementById('install-card'); // only in Perfil
+  let offer = null;
+  const setOffer = ev => { offer = ev; if (card) card.hidden = !ev; };
+
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); setOffer(e); });
+  window.addEventListener('appinstalled', () => {
+    setOffer(null);
+    showToast('Pasanaku se instaló en tu teléfono');
+  });
+  document.getElementById('btn-instalar')?.addEventListener('click', async () => {
+    const used = offer;
+    if (!used) return;
+    offer = null; // each offer can be prompted only once
+    try {
+      await used.prompt();
+      await used.userChoice;
+    } catch { /* the offer expired: hide the card like a cancel */ }
+    card.hidden = !offer; // stays if Chrome made a new offer meanwhile
+  });
+}
+
 // ── INIT ────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.toasts .pk-toast').forEach(armToast);

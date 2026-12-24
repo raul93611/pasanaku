@@ -1,0 +1,17 @@
+{
+  "name": "Pasanaku",
+  "short_name": "Pasanaku",
+  "description": "Grupos de ahorro rotativo: rondas, pagos y entregas.",
+  "lang": "es",
+  "start_url": "./?page=dashboard",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#FFFFFF",
+  "background_color": "#F7F8FA",
+  "icons": [
+    { "src": "assets/icons/pasanaku-icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/pasanaku-icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/pasanaku-icono-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icons/pasanaku-icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

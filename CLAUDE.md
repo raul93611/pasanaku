@@ -21,6 +21,7 @@ Pasanaku es una aplicación web en español para gestionar grupos de ahorro rota
 ```
 pasanaku/
 ├── index.php               # Entry point / router (?page=X&action=Y)
+├── manifest.json           # Web app manifest (install on Android); relative paths only
 ├── config/
 │   └── database.php        # PDO connection (DB_HOST/DB_NAME/DB_USER/DB_PASS env vars)
 ├── controllers/
@@ -61,8 +62,9 @@ pasanaku/
 ├── assets/
 │   ├── css/
 │   │   └── app.css         # Design system (CSS variables, all components)
-│   └── js/
-│       └── app.js          # Sheets, toasts, segmented panels, AJAX (pagos/entrega/orden), personas search
+│   ├── js/
+│   │   └── app.js          # Sheets, toasts, segmented panels, AJAX (pagos/entrega/orden), personas search
+│   └── icons/              # App icons (any + maskable, 192/512)
 ├── tests/e2e/              # Playwright (dev-only): npm install && npx playwright test
 └── sql/
     ├── schema.sql           # CREATE TABLE (IF NOT EXISTS)
@@ -96,6 +98,8 @@ Basado en el handoff de Claude Design `Pasanaku-project.zip` (Pasanaku.html). Br
 - Ronda "en curso" = primera ronda sin entrega (`Pasanaku::progreso()`), usada por dashboard y detalle; es también la ronda por defecto del detalle. `getRondaActual()` (por pagos) ya no la decide.
 - Marcar pagado abre la hoja "Registrar pago" (fecha); desmarcar es inmediato. `syncPaymentUI()` en app.js actualiza todo lo que depende del conteo (fila, contadores, totales, barras, chip de estado, botón/hint de entrega).
 - Reordenar solo por el handle (`.handle`); tras guardar se recarga la página.
+- Instalar app: la tarjeta de Perfil está `hidden` hasta que Chrome en Android dispara `beforeinstallprompt`; el toast sale en `appinstalled`, no al aceptar. No hay service worker (Chrome ya no lo exige). El manifest se enlaza con `crossorigin="use-credentials"` porque algunos hostings piden una cookie para servir cualquier archivo.
+- Tests e2e: `instalar.spec.js` no usa la BD; los demás specs comparten las filas `E2E …` y no pueden correr en paralelo entre sí.
 - Tests e2e: fixtures `E2E …` insertados/borrados directo en MySQL (`tests/e2e/db.js`, override con `PK_MYSQL`/`PK_BASE_URL`).
 
 ## Credenciales de Seed
@@ -154,3 +158,4 @@ mysql -u user -p pasanaku < sql/seed.sql
 | Notas por ronda (capturadas al registrar entrega) | ✅ built |
 | Seed de datos de prueba | ✅ built |
 | Modern UI refresh (mobile-first) | ✅ built |
+| Instalar app (Android, desde Perfil) | ✅ built |

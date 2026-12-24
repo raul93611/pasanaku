@@ -490,6 +490,10 @@ textarea.input { padding: 12px 14px; min-height: 92px; resize: vertical; line-he
 .form-sec h3 i { color: var(--g); }
 .form-sec .sec-desc { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .form-sec .pk-btn { margin-top: 18px; }
+.install-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.install-top img { border-radius: 12px; flex-shrink: 0; }
+.install-top p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.install-top + .pk-btn { margin-top: 0; }
 .two { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .two .field + .field { margin-top: 0; }
 .pick-list { border: 1px solid var(--line); border-radius: var(--r); max-height: 320px; overflow-y: auto; }
