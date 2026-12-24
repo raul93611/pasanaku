@@ -154,3 +154,4 @@ mysql -u user -p pasanaku < sql/seed.sql
 | Notas por ronda (capturadas al registrar entrega) | ✅ built |
 | Seed de datos de prueba | ✅ built |
 | Modern UI refresh (mobile-first) | ✅ built |
+| Instalar app (Android, desde Perfil) | planned |
