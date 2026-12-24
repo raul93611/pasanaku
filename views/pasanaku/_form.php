@@ -6,7 +6,7 @@
   <?php if (!empty($hiddenId)): ?><input type="hidden" name="id" value="<?= (int)$hiddenId ?>"><?php endif; ?>
 
   <?php if (!empty($error)): ?>
-    <div class="pk-alert pk-alert-red" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><?= e($error) ?></div></div>
+    <div class="pk-alert pk-alert-red mb" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><?= e($error) ?></div></div>
   <?php endif; ?>
 
   <section class="pk-card form-sec">

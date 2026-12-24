@@ -1,6 +1,13 @@
 // Pasanaku — app.js (no build step; SortableJS comes from the CDN)
 
 const fmtBs = n => 'Bs ' + Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Rewrites a status chip; lead is a dot by default, an icon class, or '' for none.
+const setChip = (el, cls, label, icon) => {
+  el.className = 'chip ' + cls;
+  el.innerHTML = icon === undefined ? '<span class="dot"></span>' : icon ? `<i class="bi ${icon}" aria-hidden="true"></i>` : '';
+  el.append(label);
+};
 const SPINNER = '<span class="spinner" aria-hidden="true"></span>';
 
 async function postForm(url, params) {
@@ -160,21 +167,19 @@ function syncPaymentUI(pagados) {
   });
   set('#entrega-pagados', el => { el.textContent = `${pagados} de ${total}`; });
   set('[data-testid=entrega-faltan]', el => {
-    el.className = 'chip ' + (faltan > 0 ? 'chip-amber' : 'chip-green');
-    el.innerHTML = faltan > 0 ? '' : '<i class="bi bi-check-lg" aria-hidden="true"></i>';
-    el.append(faltan > 0 ? `Faltan ${faltan}` : 'Completo');
+    if (faltan > 0) setChip(el, 'chip-amber', `Faltan ${faltan}`, '');
+    else setChip(el, 'chip-green', 'Completo', 'bi-check-lg');
   });
   set('#btn-registrar-entrega', el => { el.disabled = faltan > 0; });
   set('#entrega-hint', el => {
     el.hidden = faltan <= 0;
-    el.textContent = `Se habilita cuando todos hayan pagado (${faltan} ${faltan === 1 ? 'pendiente' : 'pendientes'}).`;
+    el.textContent = `Se habilita cuando todos hayan pagado (${plural(faltan, 'pendiente', 'pendientes')}).`;
   });
   // The header status chip follows the round in progress only.
   if (panel.dataset.enCurso === '1') {
-    set('[data-testid=detail-head] [data-testid=status-chip]', el => {
-      if (faltan <= 0) { el.className = 'chip chip-green'; el.innerHTML = '<span class="dot"></span>'; el.append('Listo para entregar'); }
-      else { el.className = 'chip chip-amber'; el.innerHTML = '<span class="dot"></span>'; el.append(`${faltan} ${faltan === 1 ? 'pago pendiente' : 'pagos pendientes'}`); }
-    });
+    set('[data-testid=detail-head] [data-testid=status-chip]', el => setChip(el,
+      faltan > 0 ? 'chip-amber' : 'chip-green',
+      faltan > 0 ? plural(faltan, 'pago pendiente', 'pagos pendientes') : 'Listo para entregar'));
   }
 }
 

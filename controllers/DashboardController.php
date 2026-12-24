@@ -13,23 +13,12 @@ class DashboardController {
             $pk['participantes'] = array_values(array_filter(
                 Participante::byPasanaku($pk['id']), fn($p) => $p['activo']
             ));
-            $n = count($pk['participantes']);
-            $entregadas = array_map('intval', array_column(Entrega::byPasanaku($pk['id']), 'ronda'));
-
-            // Round in progress: the first one not delivered yet (the last one when all are).
-            $enCurso = 0;
-            for ($r = 1; $r <= $n; $r++) {
-                if (!in_array($r, $entregadas, true)) { $enCurso = $r; break; }
-            }
-            $pk['completo']    = $n > 0 && $enCurso === 0;
-            $pk['ronda_actual'] = $pk['completo'] ? $n : $enCurso;
-            $pk['entregadas']  = count(array_unique($entregadas));
-            $pk['pagados_ronda'] = $pk['ronda_actual'] ? Pago::countPagados($pk['id'], $pk['ronda_actual']) : 0;
-
-            $pk['receptor'] = null;
-            foreach ($pk['participantes'] as $p) {
-                if ((int)$p['orden'] === $pk['ronda_actual']) { $pk['receptor'] = $p; break; }
-            }
+            $prog = Pasanaku::progreso(count($pk['participantes']), array_column(Entrega::byPasanaku($pk['id']), 'ronda'));
+            $pk['completo']      = $prog['completo'];
+            $pk['entregadas']    = $prog['entregadas'];
+            $pk['ronda_actual']  = $prog['enCurso'];
+            $pk['pagados_ronda'] = $prog['enCurso'] ? Pago::countPagados($pk['id'], $prog['enCurso']) : 0;
+            $pk['receptor']      = Participante::receptor($pk['participantes'], $prog['enCurso']);
         }
         unset($pk);
 

@@ -5,8 +5,8 @@
      $backUrl    optional: shows a back button in the topbar
      $crumb      optional: small label above the title on desktop
      $hideTabbar optional: true on full-screen forms (create/edit)
-     $topAction  optional: ['label', 'icon', 'href' => url | 'modal' => id]
-     $showFab    optional: floating "Nuevo pasanaku" on phones */
+     $topAction  optional: ['label', 'icon', 'href' => url | 'modal' => id, 'fab' => bool]
+                 On phones a modal action shows as a topbar icon, a link with 'fab' as a floating button. */
 require __DIR__ . '/head.php';
 require_once __DIR__ . '/../../models/Pasanaku.php';
 
@@ -94,8 +94,8 @@ $renderAction = function (array $a, string $class, bool $iconOnly) {
   </nav>
   <?php endif; ?>
 
-  <?php if (!empty($showFab)): ?>
-  <a href="?page=pasanaku&action=create" class="fab" data-testid="fab"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nuevo pasanaku</a>
+  <?php if (!empty($topAction['fab'])): ?>
+  <a href="<?= e($topAction['href']) ?>" class="fab" data-testid="fab"><i class="bi <?= $topAction['icon'] ?>" aria-hidden="true"></i><?= e($topAction['label']) ?></a>
   <?php endif; ?>
 
   <!-- Flash messages arrive as toasts; app.js adds timers and close buttons. -->

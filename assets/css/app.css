@@ -135,8 +135,6 @@ a { color: var(--g-700); }
 .pk-btn-primary:hover:not(:disabled) { background: var(--g-600); color: #fff; }
 .pk-btn-secondary { background: #fff; border-color: var(--line); color: var(--ink); box-shadow: var(--sh-1); }
 .pk-btn-secondary:hover:not(:disabled) { background: var(--bg); color: var(--ink); }
-.pk-btn-ghost { background: transparent; color: var(--ink-2); }
-.pk-btn-ghost:hover:not(:disabled) { background: var(--line-2); }
 .pk-btn-danger { background: var(--red); color: #fff; }
 .pk-btn-danger:hover:not(:disabled) { background: var(--red-700); color: #fff; }
 .pk-btn-danger-ghost { background: transparent; color: var(--red-700); border-color: var(--red-200); }
@@ -176,12 +174,10 @@ a { color: var(--g-700); }
 .chip-amber .dot { background: var(--a); }
 .chip-gray { background: var(--line-2); color: var(--ink-2); }
 .chip-solid { background: var(--g); color: #fff; }
-.chip-red { background: var(--red-50); color: var(--red-700); }
 
 .pk-progress { height: 8px; background: var(--line-2); border-radius: 999px; overflow: hidden; }
 .pk-progress > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--g), #4CAF50); transition: width .4s ease; }
 .pk-progress.amber > span { background: linear-gradient(90deg, var(--a), #FBBF24); }
-.pk-progress.thin { height: 6px; }
 
 .avatar {
   width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
@@ -261,12 +257,12 @@ textarea.input { padding: 12px 14px; min-height: 92px; resize: vertical; line-he
 
 .pk-alert {
   display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r);
-  font-size: 13px; line-height: 1.45; margin-bottom: 14px;
+  font-size: 13px; line-height: 1.45;
 }
+.pk-alert.mb { margin-bottom: 14px; }
 .pk-alert i { font-size: 16px; margin-top: 1px; }
 .pk-alert-red { background: var(--red-50); color: var(--red-700); border: 1px solid var(--red-200); }
 .pk-alert-amber { background: var(--a-50); color: #92400E; border: 1px solid var(--a-200); }
-.pk-alert-green { background: var(--g-50); color: var(--g-700); border: 1px solid var(--g-200); }
 .pk-alert-gray { background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); }
 
 /* ── LOGIN ─────────────────────────────────────────── */

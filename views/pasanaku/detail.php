@@ -6,21 +6,10 @@ $backUrl   = '?page=dashboard';
 
 $pkId   = (int)$pasanaku['id'];
 $monto  = (float)$pasanaku['monto_contribucion'];
-$activeParticipantes = array_values(array_filter($participantes, fn($p) => $p['activo']));
-$n = $totalRondas;
-$pozo = $monto * $n;
-$entregadas = count(array_unique($entregadasRondas));
-$completo = $n > 0 && $entregadas >= $n && !array_diff(range(1, $n), $entregadasRondas);
-
-$receptorActual = null;
-foreach ($activeParticipantes as $p) {
-  if ((int)$p['orden'] === $ronda) { $receptorActual = $p; break; }
-}
-if (!$receptorActual && $activeParticipantes) $receptorActual = $activeParticipantes[0];
-
+$pozo   = $monto * $n;
 $yaEntregado = $entregaRonda !== false;
 $faltan      = $n - $pagadosCount;
-$estado      = estadoPasanaku($n, $completo ? $n : $entregadas, $pagadosEnCurso);
+$estado      = estadoPasanaku($n, $completo, $pagadosEnCurso);
 $pendientesEntrega = $n - $entregadas;
 $fechaProx   = $n && !$completo ? fechaRonda($pasanaku['fecha_inicio'], $pasanaku['periodo'], $enCurso) : '—';
 $pctPagos    = $n ? round($pagadosCount / $n * 100) : 0;
@@ -271,14 +260,9 @@ require __DIR__ . '/../layout/header.php';
 </div>
 
 <!-- Sheet: fecha de pago -->
-<div class="sheet-overlay" id="modal-fecha-pago">
-  <div class="sheet-bg"></div>
-  <form class="sheet" role="dialog" aria-modal="true" aria-labelledby="fp-title">
-    <div class="grab" aria-hidden="true"></div>
-    <div class="sheet-head">
-      <div><h2 id="fp-title">Registrar pago</h2><p>Confirma el pago de <strong id="pago-nombre-label"></strong> en la ronda <?= $ronda ?>.</p></div>
-      <button type="button" class="icon-btn" data-close-modal aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
-    </div>
+<?= sheetOpen('modal-fecha-pago', 'form') ?>
+    <h2 id="modal-fecha-pago-title">Registrar pago</h2><p>Confirma el pago de <strong id="pago-nombre-label"></strong> en la ronda <?= $ronda ?>.</p>
+    <?= sheetHeadEnd() ?>
     <div class="field">
       <label for="pago-fecha-input">Fecha de pago</label>
       <input class="input" type="date" id="pago-fecha-input" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required>
@@ -287,22 +271,14 @@ require __DIR__ . '/../layout/header.php';
       <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
       <button type="submit" class="pk-btn pk-btn-primary" data-testid="confirm-pago" data-autofocus><i class="bi bi-check-lg" aria-hidden="true"></i>Confirmar pago</button>
     </div>
-  </form>
-</div>
+<?= sheetClose() ?>
 
 <?php if ($receptorActual && !$yaEntregado): ?>
 <!-- Sheet: confirmar entrega -->
-<div class="sheet-overlay" id="modal-entrega">
-  <div class="sheet-bg"></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ent-title">
-    <div class="grab" aria-hidden="true"></div>
-    <div class="sheet-head">
-      <div>
-        <h2 id="ent-title">Confirmar entrega</h2>
-        <p>Se marcará la ronda <?= $ronda ?> como entregada.</p>
-      </div>
-      <button type="button" class="icon-btn" data-close-modal aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
-    </div>
+<?= sheetOpen('modal-entrega', 'div') ?>
+    <h2 id="modal-entrega-title">Confirmar entrega</h2>
+    <p>Se marcará la ronda <?= $ronda ?> como entregada.</p>
+    <?= sheetHeadEnd() ?>
     <dl class="kv">
       <div><dt>Receptor</dt><dd><?= e($receptorActual['nombre']) ?></dd></div>
       <div><dt>Monto</dt><dd class="num" style="color:var(--g-700)"><?= formatBs($pozo) ?></dd></div>
@@ -321,25 +297,17 @@ require __DIR__ . '/../layout/header.php';
         <i class="bi bi-check-lg" aria-hidden="true"></i>Confirmar entrega
       </button>
     </div>
-  </div>
-</div>
+<?= sheetClose() ?>
 <?php endif; ?>
 
 <!-- Sheet: cerrar pasanaku -->
-<div class="sheet-overlay" id="modal-cerrar">
-  <div class="sheet-bg"></div>
-  <form class="sheet" role="dialog" aria-modal="true" aria-labelledby="cer-title" method="POST" action="?page=pasanaku&action=finalizar" data-loading="Cerrando…">
+<?= sheetOpen('modal-cerrar', 'form', 'method="POST" action="?page=pasanaku&action=finalizar" data-loading="Cerrando…"') ?>
+    <h2 id="modal-cerrar-title">Cerrar pasanaku</h2>
+    <?php if ($completo): ?><p>Se moverá al historial en modo solo lectura.</p><?php endif; ?>
+    <?= sheetHeadEnd() ?>
     <input type="hidden" name="id" value="<?= $pkId ?>">
-    <div class="grab" aria-hidden="true"></div>
-    <div class="sheet-head">
-      <div>
-        <h2 id="cer-title">Cerrar pasanaku</h2>
-        <?php if ($completo): ?><p>Se moverá al historial en modo solo lectura.</p><?php endif; ?>
-      </div>
-      <button type="button" class="icon-btn" data-close-modal aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
-    </div>
     <?php if (!$completo): ?>
-      <div class="pk-alert pk-alert-amber" style="margin:0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <div class="pk-alert pk-alert-amber"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
         <div><?= $n === 0 ? 'Este pasanaku no tiene participantes.' : ($pendientesEntrega === 1 ? 'Aún queda 1 ronda sin entregar.' : "Aún quedan $pendientesEntrega rondas sin entregar.") ?>
         Al cerrarlo se moverá al historial y ya no podrás registrar pagos ni entregas.</div>
       </div>
@@ -348,43 +316,31 @@ require __DIR__ . '/../layout/header.php';
       <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
       <button type="submit" class="pk-btn <?= $completo ? 'pk-btn-primary' : 'pk-btn-danger' ?>" data-testid="confirm-cerrar"><i class="bi bi-archive" aria-hidden="true"></i>Cerrar pasanaku</button>
     </div>
-  </form>
-</div>
+<?= sheetClose() ?>
 
 <!-- Sheet: saltar turno -->
-<div class="sheet-overlay" id="modal-remove-part">
-  <div class="sheet-bg"></div>
-  <form class="sheet" role="dialog" aria-modal="true" aria-labelledby="rm-title" method="POST" action="?page=pasanaku&action=removeParticipante" data-loading="Guardando…">
+<?= sheetOpen('modal-remove-part', 'form', 'method="POST" action="?page=pasanaku&action=removeParticipante" data-loading="Guardando…"') ?>
+    <h2 id="modal-remove-part-title">Saltar turno</h2><p>¿Desactivar a <strong data-nombre></strong>? Su turno quedará saltado.</p>
+    <?= sheetHeadEnd() ?>
     <input type="hidden" name="participante_id">
     <input type="hidden" name="pasanaku_id" value="<?= $pkId ?>">
-    <div class="grab" aria-hidden="true"></div>
-    <div class="sheet-head">
-      <div><h2 id="rm-title">Saltar turno</h2><p>¿Desactivar a <strong data-nombre></strong>? Su turno quedará saltado.</p></div>
-      <button type="button" class="icon-btn" data-close-modal aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
-    </div>
     <div class="sheet-foot">
       <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
       <button type="submit" class="pk-btn pk-btn-danger"><i class="bi bi-person-dash" aria-hidden="true"></i>Desactivar</button>
     </div>
-  </form>
-</div>
+<?= sheetClose() ?>
 
 <!-- Sheet: agregar participantes -->
 <?php
 $partPersonaIds = array_column($participantes, 'persona_id');
 $disponibles = array_filter($personas, fn($p) => !in_array($p['id'], $partPersonaIds));
 ?>
-<div class="sheet-overlay" id="modal-add-participante">
-  <div class="sheet-bg"></div>
-  <form class="sheet" role="dialog" aria-modal="true" aria-labelledby="add-title" method="POST" action="?page=pasanaku&action=addParticipante" data-loading="Agregando…">
+<?= sheetOpen('modal-add-participante', 'form', 'method="POST" action="?page=pasanaku&action=addParticipante" data-loading="Agregando…"') ?>
+    <h2 id="modal-add-participante-title">Agregar participantes</h2><p>Se agregan al final del orden de entrega.</p>
+    <?= sheetHeadEnd() ?>
     <input type="hidden" name="pasanaku_id" value="<?= $pkId ?>">
-    <div class="grab" aria-hidden="true"></div>
-    <div class="sheet-head">
-      <div><h2 id="add-title">Agregar participantes</h2><p>Se agregan al final del orden de entrega.</p></div>
-      <button type="button" class="icon-btn" data-close-modal aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
-    </div>
     <?php if (!$disponibles): ?>
-      <div class="pk-alert pk-alert-gray" style="margin:0"><i class="bi bi-info-circle" aria-hidden="true"></i>
+      <div class="pk-alert pk-alert-gray"><i class="bi bi-info-circle" aria-hidden="true"></i>
         <div>Todas las personas del directorio ya están en este pasanaku. <a href="?page=personas">Agregar personas</a></div>
       </div>
       <div class="sheet-foot"><button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cerrar</button></div>
@@ -405,7 +361,6 @@ $disponibles = array_filter($personas, fn($p) => !in_array($p['id'], $partPerson
         <button type="submit" class="pk-btn pk-btn-primary" id="btn-add-submit" disabled><i class="bi bi-person-plus" aria-hidden="true"></i>Agregar</button>
       </div>
     <?php endif; ?>
-  </form>
-</div>
+<?= sheetClose() ?>
 
 <?php require __DIR__ . '/../layout/footer.php'; ?>

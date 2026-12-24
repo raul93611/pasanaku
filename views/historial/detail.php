@@ -48,10 +48,7 @@ require __DIR__ . '/../layout/header.php';
 <?php endif; ?>
 
 <?php for ($r = 1; $r <= $totalRondas; $r++):
-  $receptor = null;
-  foreach ($participantes as $p) {
-    if ((int)$p['orden'] === $r && $p['activo']) { $receptor = $p; break; }
-  }
+  $receptor = Participante::receptor($participantes, $r);
   $entrega = $entregasMap[$r] ?? null;
   $pagadosCount = count(array_filter($participantes, fn($p) => !empty($pagosMap[$r][$p['id']])));
 ?>

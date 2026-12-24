@@ -68,15 +68,10 @@ $searchKey = fn(array $p) => e(mb_strtolower($p['nombre'] . ' ' . ($p['telefono'
 <?php endif; ?>
 
 <?php foreach (['nueva' => ['Nueva persona', 'store', 'Agregar persona'], 'edit' => ['Editar persona', 'update', 'Guardar cambios']] as $key => [$title, $action, $submit]): ?>
-<div class="sheet-overlay" id="modal-<?= $key ?>-persona">
-  <div class="sheet-bg"></div>
-  <form class="sheet" role="dialog" aria-modal="true" aria-labelledby="ps-<?= $key ?>-title" method="POST" action="?page=personas&action=<?= $action ?>" data-loading="Guardando…">
+<?= sheetOpen("modal-$key-persona", 'form', 'method="POST" action="?page=personas&action=' . $action . '" data-loading="Guardando…"') ?>
+    <h2 id="modal-<?= $key ?>-persona-title"><?= $title ?></h2>
+    <?= sheetHeadEnd() ?>
     <?php if ($key === 'edit'): ?><input type="hidden" name="id"><?php endif; ?>
-    <div class="grab" aria-hidden="true"></div>
-    <div class="sheet-head">
-      <div><h2 id="ps-<?= $key ?>-title"><?= $title ?></h2></div>
-      <button type="button" class="icon-btn" data-close-modal aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
-    </div>
     <div class="field">
       <label for="ps-<?= $key ?>-n">Nombre completo</label>
       <input id="ps-<?= $key ?>-n" class="input" type="text" name="nombre" placeholder="Nombre y apellido" required autocomplete="off">
@@ -89,23 +84,15 @@ $searchKey = fn(array $p) => e(mb_strtolower($p['nombre'] . ' ' . ($p['telefono'
       <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
       <button type="submit" class="pk-btn pk-btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i><?= $submit ?></button>
     </div>
-  </form>
-</div>
+<?= sheetClose() ?>
 <?php endforeach; ?>
 
-<div class="sheet-overlay" id="modal-delete-persona">
-  <div class="sheet-bg"></div>
-  <form class="sheet" role="dialog" aria-modal="true" aria-labelledby="ps-del-title" method="POST" action="?page=personas&action=delete" data-loading="Eliminando…">
-    <input type="hidden" name="id">
-    <div class="grab" aria-hidden="true"></div>
-    <div class="sheet-head">
-      <div>
-        <h2 id="ps-del-title">Eliminar persona</h2>
+<?= sheetOpen('modal-delete-persona', 'form', 'method="POST" action="?page=personas&action=delete" data-loading="Eliminando…"') ?>
+    <h2 id="modal-delete-persona-title">Eliminar persona</h2>
         <p data-if-free>¿Eliminar a <strong data-nombre></strong> del directorio? Esta acción no se puede deshacer.</p>
-      </div>
-      <button type="button" class="icon-btn" data-close-modal aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
-    </div>
-    <div class="pk-alert pk-alert-amber" style="margin:0" data-if-blocked data-testid="delete-blocked">
+    <?= sheetHeadEnd() ?>
+    <input type="hidden" name="id">
+    <div class="pk-alert pk-alert-amber" data-if-blocked data-testid="delete-blocked">
       <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
       <div><strong data-nombre></strong> participa en <span data-grupos></span>. Quítala de esos grupos antes de eliminarla.</div>
     </div>
@@ -113,7 +100,6 @@ $searchKey = fn(array $p) => e(mb_strtolower($p['nombre'] . ' ' . ($p['telefono'
       <button type="button" class="pk-btn pk-btn-secondary" data-close-modal>Cancelar</button>
       <button type="submit" class="pk-btn pk-btn-danger" data-if-free><i class="bi bi-trash3" aria-hidden="true"></i>Eliminar</button>
     </div>
-  </form>
-</div>
+<?= sheetClose() ?>
 
 <?php require __DIR__ . '/../layout/footer.php'; ?>

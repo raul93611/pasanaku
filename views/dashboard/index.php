@@ -1,8 +1,7 @@
 <?php
 require_once __DIR__ . '/../layout/helpers.php';
 $pageTitle = 'Inicio';
-$topAction = ['label' => 'Nuevo pasanaku', 'icon' => 'bi-plus-lg', 'href' => '?page=pasanaku&action=create'];
-$showFab   = !empty($pasanakus);
+$topAction = ['label' => 'Nuevo pasanaku', 'icon' => 'bi-plus-lg', 'href' => '?page=pasanaku&action=create', 'fab' => !empty($pasanakus)];
 
 $totalPozos = 0; $pendientes = 0; $listos = 0;
 foreach ($pasanakus as $pk) {
@@ -53,7 +52,7 @@ require __DIR__ . '/../layout/header.php';
   <div class="pk-list">
   <?php foreach ($pasanakus as $pk):
     $n = count($pk['participantes']);
-    $estado = estadoPasanaku($n, $pk['completo'] ? $n : $pk['entregadas'], $pk['pagados_ronda']);
+    $estado = estadoPasanaku($n, $pk['completo'], $pk['pagados_ronda']);
     $names = array_column($pk['participantes'], 'nombre');
   ?>
     <a href="?page=pasanaku&action=detail&id=<?= (int)$pk['id'] ?>" class="pk-item" data-testid="pk-card-<?= (int)$pk['id'] ?>">
@@ -79,7 +78,7 @@ require __DIR__ . '/../layout/header.php';
         </div>
       </div>
       <?php else: ?>
-      <div class="pk-alert pk-alert-gray" style="margin:0"><i class="bi bi-person-plus" aria-hidden="true"></i><div>Agrega participantes para iniciar las rondas.</div></div>
+      <div class="pk-alert pk-alert-gray"><i class="bi bi-person-plus" aria-hidden="true"></i><div>Agrega participantes para iniciar las rondas.</div></div>
       <?php endif; ?>
 
       <div class="pk-foot">

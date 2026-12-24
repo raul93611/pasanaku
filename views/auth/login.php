@@ -22,7 +22,7 @@ require __DIR__ . '/../layout/head.php';
       <h2>Ingresa a tu cuenta</h2>
       <p class="sub">Acceso del administrador.</p>
       <?php if (!empty($error)): ?>
-        <div class="pk-alert pk-alert-red" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><?= e($error) ?></div></div>
+        <div class="pk-alert pk-alert-red mb" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><?= e($error) ?></div></div>
       <?php endif; ?>
       <div class="field">
         <label for="lg-email">Correo electrónico</label>

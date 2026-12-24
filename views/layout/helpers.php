@@ -49,9 +49,9 @@ function fechaRonda(string $inicio, string $periodo, int $r): string {
 }
 
 // Status chip shared by dashboard cards and the detail header.
-function estadoPasanaku(int $n, int $entregadas, int $pagados): array {
+function estadoPasanaku(int $n, bool $completo, int $pagados): array {
   if ($n === 0)           return ['Sin participantes', 'chip-gray', null];
-  if ($entregadas >= $n)  return ['Completado', 'chip-solid', 'bi-trophy-fill'];
+  if ($completo)          return ['Completado', 'chip-solid', 'bi-trophy-fill'];
   if ($pagados >= $n)     return ['Listo para entregar', 'chip-green', null];
   $f = $n - $pagados;
   return [$f . ($f === 1 ? ' pago pendiente' : ' pagos pendientes'), 'chip-amber', null];
@@ -66,4 +66,26 @@ function statusChip(array $estado): string {
 function emptyState(string $icon, string $title, string $text, string $action = '', string $extra = ''): string {
   return '<div class="empty ' . $extra . '"><div class="empty-ico"><i class="bi ' . $icon . '" aria-hidden="true"></i></div>'
     . '<h3>' . e($title) . '</h3><p>' . e($text) . '</p>' . $action . '</div>';
+}
+
+/* Bottom-sheet chrome (bottom sheet on phones, centred dialog on desktop).
+   Usage:
+     <?= sheetOpen('modal-x', 'form', 'method="POST" action="…"') ?>
+       <h2 id="modal-x-title">Título</h2><p>Descripción opcional</p>
+     <?= sheetHeadEnd() ?>
+       …body…
+       <div class="sheet-foot">…</div>
+     <?= sheetClose() ?>
+   The <h2> id must be "{id}-title" (the dialog's aria-labelledby). */
+function sheetOpen(string $id, string $tag = 'div', string $attrs = ''): string {
+  $GLOBALS['__sheetTags'][] = $tag;
+  return '<div class="sheet-overlay" id="' . e($id) . '"><div class="sheet-bg"></div>'
+    . '<' . $tag . ' class="sheet" role="dialog" aria-modal="true" aria-labelledby="' . e($id) . '-title" ' . $attrs . '>'
+    . '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><div>';
+}
+function sheetHeadEnd(): string {
+  return '</div><button type="button" class="icon-btn" data-close-modal aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></div>';
+}
+function sheetClose(): string {
+  return '</' . array_pop($GLOBALS['__sheetTags']) . '></div>';
 }

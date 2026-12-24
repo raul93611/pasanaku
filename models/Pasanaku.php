@@ -40,6 +40,24 @@ class Pasanaku {
         $stmt->execute([$id]);
     }
 
+    /**
+     * Delivery progress from the delivered round numbers.
+     * enCurso: first round not delivered yet; the last round when all are; 0 with no participants.
+     */
+    public static function progreso(int $n, array $entregadasRondas): array {
+        $entregadasRondas = array_map('intval', $entregadasRondas);
+        $enCurso = 0;
+        for ($r = 1; $r <= $n; $r++) {
+            if (!in_array($r, $entregadasRondas, true)) { $enCurso = $r; break; }
+        }
+        $completo = $n > 0 && $enCurso === 0;
+        return [
+            'enCurso'    => $completo ? $n : $enCurso,
+            'completo'   => $completo,
+            'entregadas' => count(array_unique($entregadasRondas)),
+        ];
+    }
+
     public static function getRondaActual(int $id): int {
         // Current round = last round with at least one payment, or 1
         $stmt = getDB()->prepare('SELECT MAX(ronda) FROM pagos WHERE pasanaku_id = ?');
