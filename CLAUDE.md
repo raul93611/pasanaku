@@ -38,27 +38,32 @@ pasanaku/
 │   └── Entrega.php
 ├── views/
 │   ├── layout/
-│   │   ├── header.php      # Sidebar nav, flash messages, topbar
+│   │   ├── head.php        # <head> shared by login + app shell
+│   │   ├── helpers.php     # e(), formatBs, avatar, fechas, estadoPasanaku, emptyState, sheetOpen/HeadEnd/Close
+│   │   ├── header.php      # Shell: sidebar (≥992), topbar, tab bar + FAB (<992), flash→toasts
 │   │   └── footer.php      # Scripts (SortableJS, app.js)
 │   ├── auth/
 │   │   └── login.php
 │   ├── dashboard/
 │   │   └── index.php
 │   ├── pasanaku/
+│   │   ├── _form.php       # Shared create/edit form
 │   │   ├── create.php
 │   │   ├── edit.php
-│   │   └── detail.php      # 3-column grid: participantes | pagos | entrega
+│   │   └── detail.php      # 3 columns on desktop; segmented panels on phones
 │   ├── personas/
 │   │   └── index.php
 │   ├── historial/
-│   │   └── index.php
+│   │   ├── index.php
+│   │   └── detail.php      # Read-only, one collapsible card per round
 │   └── admin/
 │       └── perfil.php
 ├── assets/
 │   ├── css/
 │   │   └── app.css         # Design system (CSS variables, all components)
 │   └── js/
-│       └── app.js          # SortableJS init, AJAX, toast, modal helpers
+│       └── app.js          # Sheets, toasts, segmented panels, AJAX (pagos/entrega/orden), personas search
+├── tests/e2e/              # Playwright (dev-only): npm install && npx playwright test
 └── sql/
     ├── schema.sql           # CREATE TABLE (IF NOT EXISTS)
     └── seed.sql             # Datos de prueba
@@ -77,15 +82,21 @@ pasanaku/
 - **Colores:** Primario `#2E7D32` (verde), Acento `#F59E0B` (ámbar/dorado).
 - **Font:** Plus Jakarta Sans via Google Fonts CDN.
 
-## Diseño
+## Diseño (Modern UI refresh, mobile-first)
 
-Implementación pixel-perfect del prototipo Pasanaku.html de claude.ai/design.
-- Sidebar verde fijo (240px) en desktop, hamburger menu en mobile
-- Dashboard: stat pills + grid de cards de pasanaku
-- Detalle: 3 columnas (participantes drag&drop | grid pagos | panel entrega)
-- Personas: tabla con búsqueda en tiempo real + modales CRUD
-- Historial: lista de pasanakus finalizados
-- Toast notifications para todas las interacciones AJAX
+Basado en el handoff de Claude Design `Pasanaku-project.zip` (Pasanaku.html). Breakpoints: 600px (tablet), 992px (sidebar).
+- Teléfono: tab bar inferior (Inicio · Personas · Historial · Perfil), FAB "Nuevo pasanaku", topbar compacto. Desktop: sidebar clara 256px.
+- Detalle en teléfono: control segmentado Participantes | Pagos | Entrega; el panel elegido viaja en `?tab=` (y en los chips de ronda).
+- Modales = "sheets" propios (`.sheet-overlay`, `openModal/closeModal` en app.js, `sheetOpen()` en helpers.php): hoja inferior en teléfono, diálogo centrado en desktop. No se usa el JS de Bootstrap.
+- Flash messages se muestran como toasts (`.toasts` en header.php).
+
+### Notas de implementación
+- Clases que chocan con Bootstrap llevan prefijo `pk-` (`pk-btn`, `pk-card`, `pk-progress`, `pk-alert`, `pk-toast`). Bootstrap CSS sigue cargado solo como reset.
+- Views fijan `$pageTitle` (texto crudo, se escapa una vez en head.php), `$backUrl`, `$crumb`, `$hideTabbar`, `$topAction` (`modal` → icono en teléfono; `fab` → botón flotante).
+- Ronda "en curso" = primera ronda sin entrega (`Pasanaku::progreso()`), usada por dashboard y detalle; es también la ronda por defecto del detalle. `getRondaActual()` (por pagos) ya no la decide.
+- Marcar pagado abre la hoja "Registrar pago" (fecha); desmarcar es inmediato. `syncPaymentUI()` en app.js actualiza todo lo que depende del conteo (fila, contadores, totales, barras, chip de estado, botón/hint de entrega).
+- Reordenar solo por el handle (`.handle`); tras guardar se recarga la página.
+- Tests e2e: fixtures `E2E …` insertados/borrados directo en MySQL (`tests/e2e/db.js`, override con `PK_MYSQL`/`PK_BASE_URL`).
 
 ## Credenciales de Seed
 
@@ -142,4 +153,4 @@ mysql -u user -p pasanaku < sql/seed.sql
 | Historial de pasanakus finalizados | ✅ built |
 | Notas por ronda (capturadas al registrar entrega) | ✅ built |
 | Seed de datos de prueba | ✅ built |
-| Modern UI refresh (mobile-first) | 📝 planned |
+| Modern UI refresh (mobile-first) | ✅ built |
