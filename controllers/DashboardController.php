@@ -8,27 +8,28 @@ class DashboardController {
     public static function index(): void {
         $pasanakus = Pasanaku::activos();
 
-        // Enrich each pasanaku with stats
+        // Enrich each pasanaku with what its card shows.
         foreach ($pasanakus as &$pk) {
-            $pk['participantes'] = Participante::byPasanaku($pk['id']);
-            $totalParts = count($pk['participantes']);
-            $pk['total_participantes'] = $totalParts;
+            $pk['participantes'] = array_values(array_filter(
+                Participante::byPasanaku($pk['id']), fn($p) => $p['activo']
+            ));
+            $n = count($pk['participantes']);
+            $entregadas = array_map('intval', array_column(Entrega::byPasanaku($pk['id']), 'ronda'));
 
-            $rondaActual = Pasanaku::getRondaActual($pk['id']);
-            $pk['ronda_actual'] = $rondaActual;
-
-            $pagados = Pago::countPagados($pk['id'], $rondaActual);
-            $pk['pagados_ronda'] = $pagados;
-
-            // Receptor de esta ronda (by orden == rondaActual)
-            $receptor = null;
-            foreach ($pk['participantes'] as $p) {
-                if ((int)$p['orden'] === $rondaActual && $p['activo']) {
-                    $receptor = $p;
-                    break;
-                }
+            // Round in progress: the first one not delivered yet (the last one when all are).
+            $enCurso = 0;
+            for ($r = 1; $r <= $n; $r++) {
+                if (!in_array($r, $entregadas, true)) { $enCurso = $r; break; }
             }
-            $pk['receptor'] = $receptor;
+            $pk['completo']    = $n > 0 && $enCurso === 0;
+            $pk['ronda_actual'] = $pk['completo'] ? $n : $enCurso;
+            $pk['entregadas']  = count(array_unique($entregadas));
+            $pk['pagados_ronda'] = $pk['ronda_actual'] ? Pago::countPagados($pk['id'], $pk['ronda_actual']) : 0;
+
+            $pk['receptor'] = null;
+            foreach ($pk['participantes'] as $p) {
+                if ((int)$p['orden'] === $pk['ronda_actual']) { $pk['receptor'] = $p; break; }
+            }
         }
         unset($pk);
 

@@ -1,143 +1,95 @@
 <?php
-$pageTitle = htmlspecialchars($pasanaku['nombre']);
-$totalRondas    = $numRondas;
-$totalRecaudado = $pasanaku['monto_contribucion'] * $totalRondas * count($participantes);
+require_once __DIR__ . '/../layout/helpers.php';
+$pageTitle = $pasanaku['nombre'];
+$crumb     = 'Historial';
+$backUrl   = '?page=historial';
+
+$monto       = (float)$pasanaku['monto_contribucion'];
+$totalParts  = count($participantes);
+$totalRondas = $numRondas;
+$pozo        = $monto * $totalParts;
+$totalRecaudado = $pozo * $totalRondas;
+$entregadas  = count($entregasMap);
 require __DIR__ . '/../layout/header.php';
 ?>
 
-<!-- Back + header -->
-<div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
-  <a href="?page=historial" class="btn-icon"><i class="bi bi-arrow-left"></i></a>
-  <div style="font-size:18px;font-weight:800"><?= htmlspecialchars($pasanaku['nombre']) ?></div>
-  <span class="badge-red ms-1"><i class="bi bi-archive me-1"></i>Finalizado</span>
-</div>
-
-<!-- Summary pills -->
-<div class="stat-row mb-4">
-  <div class="stat-pill">
-    <div class="stat-pill-val"><?= count($participantes) ?></div>
-    <div class="stat-pill-label">Participantes</div>
-  </div>
-  <div class="stat-pill">
-    <div class="stat-pill-val"><?= $totalRondas ?></div>
-    <div class="stat-pill-label">Rondas completadas</div>
-  </div>
-  <div class="stat-pill">
-    <div class="stat-pill-val"><?= formatBs($pasanaku['monto_contribucion']) ?></div>
-    <div class="stat-pill-label">Aporte por ronda</div>
-  </div>
-  <div class="stat-pill">
-    <div class="stat-pill-val" style="color:var(--pk-amber-dark)"><?= formatBs($totalRecaudado) ?></div>
-    <div class="stat-pill-label">Total movilizado</div>
-  </div>
-</div>
-
-<!-- Info row -->
-<div class="detail-panel mb-4" style="max-width:560px">
-  <div class="panel-header"><span><i class="bi bi-info-circle"></i>Datos del pasanaku</span></div>
-  <div style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
-    <div>
-      <div class="form-label-sm">Período</div>
-      <div style="font-size:14px;font-weight:600;text-transform:capitalize"><?= $pasanaku['periodo'] ?></div>
+<section class="pk-card d-head" data-testid="detail-head">
+  <div class="d-title-row">
+    <div style="min-width:0">
+      <h2 class="d-title"><?= e($pasanaku['nombre']) ?></h2>
+      <div class="d-sub">
+        <span><?= PERIODOS[$pasanaku['periodo']] ?? e($pasanaku['periodo']) ?></span><span aria-hidden="true">·</span>
+        <span class="num"><?= formatBs($monto) ?> por persona</span><span aria-hidden="true">·</span>
+        <span>Inicio <?= fechaCorta($pasanaku['fecha_inicio']) ?></span>
+      </div>
     </div>
-    <div>
-      <div class="form-label-sm">Fecha de inicio</div>
-      <div style="font-size:14px;font-weight:600"><?= $pasanaku['fecha_inicio'] ?></div>
+    <span class="chip chip-gray"><i class="bi bi-archive" aria-hidden="true"></i>Cerrado</span>
+  </div>
+  <div class="d-stats">
+    <div class="d-stat"><div class="eyebrow">Participantes</div><div class="v num"><?= $totalParts ?></div></div>
+    <div class="d-stat pozo"><div class="eyebrow">Total movilizado</div><div class="v num"><?= formatBs($totalRecaudado) ?></div></div>
+    <div class="d-stat desk-only"><div class="eyebrow">Rondas entregadas</div><div class="v num"><?= $entregadas ?><small> / <?= $totalRondas ?></small></div></div>
+    <div class="d-stat desk-only"><div class="eyebrow">Pozo por ronda</div><div class="v num"><?= formatBs($pozo) ?></div></div>
+  </div>
+  <?php if ($totalRondas > 0): ?>
+  <div class="d-prog">
+    <div class="pk-prog-row"><span><strong><?= $entregadas ?></strong> <span class="muted">de <?= $totalRondas ?> rondas entregadas</span></span></div>
+    <div class="pk-progress" role="progressbar" aria-label="Rondas entregadas" aria-valuemin="0" aria-valuemax="<?= $totalRondas ?>" aria-valuenow="<?= $entregadas ?>">
+      <span style="width:<?= round(min($entregadas, $totalRondas) / $totalRondas * 100) ?>%"></span>
     </div>
   </div>
-</div>
+  <?php endif; ?>
+</section>
 
-<!-- Round-by-round accordion -->
+<div class="section-head"><h2>Rondas<span class="count"><?= $totalRondas ?></span></h2></div>
+
+<?php if (!$totalRondas): ?>
+  <div class="pk-card"><?= emptyState('bi-people', 'Sin participantes', 'Este pasanaku se cerró sin participantes.', '', 'compact') ?></div>
+<?php endif; ?>
+
 <?php for ($r = 1; $r <= $totalRondas; $r++):
   $receptor = null;
   foreach ($participantes as $p) {
     if ((int)$p['orden'] === $r && $p['activo']) { $receptor = $p; break; }
   }
-  $entrega      = $entregasMap[$r] ?? null;
-  $pagadosRonda = array_filter($participantes, fn($p) => !empty($pagosMap[$r][$p['id']]));
-  $pagadosCount = count($pagadosRonda);
-  $totalParts   = count($participantes);
+  $entrega = $entregasMap[$r] ?? null;
+  $pagadosCount = count(array_filter($participantes, fn($p) => !empty($pagosMap[$r][$p['id']])));
 ?>
-<div class="detail-panel mb-3">
-  <div class="panel-header" style="cursor:pointer" onclick="toggleRonda(<?= $r ?>)">
-    <span>
-      <?php if ($entrega): ?>
-        <i class="bi bi-check-circle-fill" style="color:var(--pk-green);margin-right:6px"></i>
-      <?php else: ?>
-        <i class="bi bi-circle" style="color:var(--pk-muted);margin-right:6px"></i>
-      <?php endif; ?>
-      Ronda <?= $r ?>
-      <?php if ($receptor): ?>
-        — <span style="color:var(--pk-green);font-weight:700"><?= htmlspecialchars($receptor['nombre']) ?></span>
-      <?php endif; ?>
-    </span>
-    <div class="d-flex align-items-center gap-2">
-      <?php if ($entrega): ?>
-        <span class="badge-green">Entregado <?= $entrega['fecha_entrega'] ?></span>
-      <?php endif; ?>
-      <span style="font-size:12px;color:var(--pk-muted);font-weight:500"><?= $pagadosCount ?>/<?= $totalParts ?> pagaron</span>
-      <i class="bi bi-chevron-down" id="chevron-<?= $r ?>" style="color:var(--pk-muted);font-size:12px;transition:transform 0.2s"></i>
+<details class="pk-card round-card" <?= $r === 1 ? 'open' : '' ?> data-testid="round-<?= $r ?>">
+  <summary>
+    <i class="bi <?= $entrega ? 'bi-check-circle-fill done' : 'bi-circle' ?> r-ico" aria-hidden="true"></i>
+    <div class="p-body">
+      <div class="p-name ellipsis">Ronda <?= $r ?><?= $receptor ? ' · ' . e($receptor['nombre']) : '' ?></div>
+      <div class="p-sub">
+        <?php if ($entrega): ?><span>Entregado el <?= fechaCorta($entrega['fecha_entrega']) ?></span><?php else: ?><span>Sin entrega</span><?php endif; ?>
+        <span aria-hidden="true">·</span><span class="num"><?= $pagadosCount ?>/<?= $totalParts ?> pagaron</span>
+      </div>
     </div>
-  </div>
-
-  <div id="ronda-body-<?= $r ?>" style="display:none">
-    <div style="padding:12px 16px">
-
-      <!-- Payment rows -->
-      <?php foreach ($participantes as $p):
-        if (!$p['activo']) continue;
-        $esReceptor = ((int)$p['orden'] === $r);
-        $pagado     = !empty($pagosMap[$r][$p['id']]);
-      ?>
-      <div class="payment-row" style="margin-bottom:8px">
-        <div class="d-flex align-items-center gap-2" style="flex:1;min-width:0">
-          <div class="user-avatar" style="width:26px;height:26px;font-size:10px;flex-shrink:0">
-            <?= initials($p['nombre']) ?>
-          </div>
-          <span class="payment-row-name"><?= htmlspecialchars($p['nombre']) ?></span>
-          <?php if ($esReceptor): ?>
-            <span class="badge-amber" style="font-size:10px">Receptor</span>
-          <?php endif; ?>
+    <i class="bi bi-chevron-down chev" aria-hidden="true"></i>
+  </summary>
+  <div class="r-body">
+    <?php foreach ($participantes as $p):
+      if (!$p['activo']) continue;
+      $pagado = !empty($pagosMap[$r][$p['id']]); ?>
+      <div class="pay-row">
+        <?= avatar($p['nombre']) ?>
+        <div class="p-body">
+          <div class="p-name ellipsis" title="<?= e($p['nombre']) ?>"><?= e($p['nombre']) ?></div>
+          <?php if ((int)$p['orden'] === $r): ?><div class="p-sub"><span class="text-amber">Receptor</span></div><?php endif; ?>
         </div>
-        <div class="pay-cell <?= $pagado ? 'pay-paid' : 'pay-na' ?>" style="cursor:default" title="<?= $pagado ? 'Pagó' : 'No pagó' ?>">
-          <?php if ($pagado): ?>
-            <i class="bi bi-check-lg"></i>
-          <?php else: ?>
-            <i class="bi bi-x-lg" style="font-size:11px"></i>
-          <?php endif; ?>
-        </div>
+        <span class="chip <?= $pagado ? 'chip-green' : 'chip-amber' ?>"><i class="bi <?= $pagado ? 'bi-check-lg' : 'bi-clock' ?>" aria-hidden="true"></i><?= $pagado ? 'Pagado' : 'Sin pago' ?></span>
       </div>
-      <?php endforeach; ?>
-
-      <!-- Delivery summary -->
-      <?php if ($entrega): ?>
-      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--pk-border);display:flex;align-items:center;gap:10px">
-        <i class="bi bi-cash-coin" style="color:var(--pk-green)"></i>
-        <span style="font-size:13px;color:var(--pk-muted)">Entregado el <?= $entrega['fecha_entrega'] ?></span>
-        <strong style="color:var(--pk-green);margin-left:auto"><?= formatBs($pasanaku['monto_contribucion'] * $totalParts) ?></strong>
-      </div>
+    <?php endforeach; ?>
+    <?php if ($entrega): ?>
+    <div class="round-foot">
+      <div class="row-between"><span class="muted"><i class="bi bi-cash-coin" aria-hidden="true"></i> Entregado el <?= fechaCorta($entrega['fecha_entrega']) ?></span><strong class="num" style="color:var(--g-700)"><?= formatBs($pozo) ?></strong></div>
       <?php if (!empty($entrega['notas'])): ?>
-      <div style="margin-top:8px;display:flex;gap:8px;align-items:flex-start">
-        <i class="bi bi-sticky" style="color:var(--pk-muted);font-size:13px;margin-top:2px"></i>
-        <span style="font-size:12px;color:var(--pk-text);white-space:pre-wrap"><?= htmlspecialchars($entrega['notas']) ?></span>
-      </div>
-      <?php endif; ?>
+        <div><div class="eyebrow" style="margin-bottom:6px">Notas de la ronda</div><div class="notes-ro"><?= e($entrega['notas']) ?></div></div>
       <?php endif; ?>
     </div>
+    <?php endif; ?>
   </div>
-</div>
+</details>
 <?php endfor; ?>
-
-<script>
-function toggleRonda(r) {
-  const body    = document.getElementById('ronda-body-' + r);
-  const chevron = document.getElementById('chevron-' + r);
-  const open    = body.style.display !== 'none';
-  body.style.display    = open ? 'none' : 'block';
-  chevron.style.transform = open ? '' : 'rotate(180deg)';
-}
-// Open first round by default
-document.addEventListener('DOMContentLoaded', () => toggleRonda(1));
-</script>
 
 <?php require __DIR__ . '/../layout/footer.php'; ?>

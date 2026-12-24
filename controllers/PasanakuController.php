@@ -65,9 +65,23 @@ class PasanakuController {
         if (!$pasanaku) { header('Location: ?page=dashboard'); exit; }
 
         $participantes = Participante::byPasanaku($id);
-        $rondaActual   = Pasanaku::getRondaActual($id);
-        $ronda         = (int)($_GET['ronda'] ?? $rondaActual);
         $totalRondas   = count(array_filter($participantes, fn($p) => $p['activo']));
+        $entregasAll   = Entrega::byPasanaku($id);
+        $entregadasRondas = array_map('intval', array_column($entregasAll, 'ronda'));
+
+        // Round in progress: the first one not delivered yet (the last one when all are).
+        $enCurso = $totalRondas;
+        for ($r = 1; $r <= $totalRondas; $r++) {
+            if (!in_array($r, $entregadasRondas, true)) { $enCurso = $r; break; }
+        }
+        $ronda = (int)($_GET['ronda'] ?? 0) ?: max(1, $enCurso ?: Pasanaku::getRondaActual($id));
+        $pagadosEnCurso = $enCurso ? Pago::countPagados($id, $enCurso) : 0;
+
+        // Panel shown on phones: the one in the URL, else Entrega for a delivered round, else Pagos.
+        $tab = $_GET['tab'] ?? '';
+        if (!in_array($tab, ['participantes', 'pagos', 'entrega'], true)) {
+            $tab = in_array($ronda, $entregadasRondas, true) ? 'entrega' : 'pagos';
+        }
 
         // Payment status map: participante_id => ['pagado' => bool, 'fecha' => string]
         $pagosRonda = Pago::byPasanakuRonda($id, $ronda);
@@ -78,8 +92,7 @@ class PasanakuController {
 
         // Entrega info
         $entregaRonda = Entrega::getRonda($id, $ronda);
-        $entregasAll  = Entrega::byPasanaku($id);
-        $entregadasRondas = array_column($entregasAll, 'ronda');
+        $entregasByRonda = array_column($entregasAll, null, 'ronda');
 
         $pagadosCount = count($pagosRonda);
         $personas = Persona::all();

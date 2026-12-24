@@ -1,76 +1,102 @@
 <?php
-$pageTitle = 'Dashboard';
-$uniqueParticipantes = [];
+require_once __DIR__ . '/../layout/helpers.php';
+$pageTitle = 'Inicio';
+$topAction = ['label' => 'Nuevo pasanaku', 'icon' => 'bi-plus-lg', 'href' => '?page=pasanaku&action=create'];
+$showFab   = !empty($pasanakus);
+
+$totalPozos = 0; $pendientes = 0; $listos = 0;
 foreach ($pasanakus as $pk) {
-  foreach ($pk['participantes'] as $p) { $uniqueParticipantes[$p['persona_id']] = true; }
+  $n = count($pk['participantes']);
+  $totalPozos += $pk['monto_contribucion'] * $n;
+  if ($n > 0 && !$pk['completo']) {
+    $pendientes += $n - $pk['pagados_ronda'];
+    if ($pk['pagados_ronda'] >= $n) $listos++;
+  }
 }
-$totalFondo = array_sum(array_map(fn($pk) => $pk['monto_contribucion'] * count($pk['participantes']), $pasanakus));
+$adminNombre = $_SESSION['admin_nombre'] ?? 'Admin';
 require __DIR__ . '/../layout/header.php';
 ?>
 
-<!-- Stat pills -->
-<div class="stat-row">
-  <div class="stat-pill">
-    <div class="stat-pill-val"><?= count($pasanakus) ?></div>
-    <div class="stat-pill-label">Pasanakus activos</div>
-  </div>
-  <div class="stat-pill">
-    <div class="stat-pill-val"><?= count($uniqueParticipantes) ?></div>
-    <div class="stat-pill-label">Participantes únicos</div>
-  </div>
-  <div class="stat-pill">
-    <div class="stat-pill-val" style="color:var(--pk-amber-dark)"><?= formatBs($totalFondo) ?></div>
-    <div class="stat-pill-label">Fondos en circulación</div>
-  </div>
+<div class="greet">
+  <div class="eyebrow"><?= e(fechaHoy()) ?></div>
+  <h2>Hola, <?= e(explode(' ', trim($adminNombre))[0]) ?></h2>
 </div>
 
 <?php if (empty($pasanakus)): ?>
-<div class="empty-state">
-  <i class="bi bi-people"></i>
-  <p>No tienes pasanakus activos.<br>
-  <a href="?page=pasanaku&action=create" class="btn-pk-primary mt-3 d-inline-flex">
-    <i class="bi bi-plus-lg"></i> Crear primer pasanaku
-  </a></p>
-</div>
+  <div class="pk-card" data-testid="empty-pasanakus">
+    <?= emptyState('bi-piggy-bank', 'Todavía no tienes pasanakus',
+      'Crea tu primer grupo, agrega a los participantes y empieza a llevar las rondas.',
+      '<a href="?page=pasanaku&action=create" class="pk-btn pk-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Crear mi primer pasanaku</a>') ?>
+  </div>
 <?php else: ?>
 
-<div style="font-size:13px;font-weight:700;color:var(--pk-muted);margin-bottom:12px;letter-spacing:0.5px;text-transform:uppercase">
-  Grupos activos
-</div>
+  <div class="summary" data-testid="summary">
+    <div class="sum-card sum-green">
+      <span class="sum-ico"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></span>
+      <div><div class="sum-val num"><?= count($pasanakus) ?></div><div class="sum-lbl">Pasanakus activos</div></div>
+    </div>
+    <div class="sum-card sum-amber">
+      <span class="sum-ico"><i class="bi bi-coin" aria-hidden="true"></i></span>
+      <div><div class="sum-val num"><?= formatBs($totalPozos) ?></div><div class="sum-lbl">Total en pozos</div></div>
+    </div>
+    <div class="sum-card sum-wide">
+      <span class="sum-ico"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+      <div class="grow">
+        <div class="sum-val num"><?= $pendientes ?> <?= $pendientes === 1 ? 'pago pendiente' : 'pagos pendientes' ?></div>
+        <div class="sum-lbl"><?= $listos ?> <?= $listos === 1 ? 'ronda lista' : 'rondas listas' ?> para entregar</div>
+      </div>
+    </div>
+  </div>
 
-<div class="row g-3">
-<?php foreach ($pasanakus as $pk):
-  $n       = count($pk['participantes']);
-  $pagados = $pk['pagados_ronda'];
-  $pct     = $n > 0 ? round(($pagados / $n) * 100) : 0;
-  $receptor = $pk['receptor'];
-?>
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="?page=pasanaku&action=detail&id=<?= $pk['id'] ?>" class="pasanaku-card">
-      <div class="pk-card-header">
-        <div class="pk-card-name"><?= htmlspecialchars($pk['nombre']) ?></div>
-        <div class="pk-card-amount"><?= formatBs($pk['monto_contribucion']) ?></div>
+  <div class="section-head"><h2>Tus pasanakus<span class="count"><?= count($pasanakus) ?></span></h2></div>
+
+  <div class="pk-list">
+  <?php foreach ($pasanakus as $pk):
+    $n = count($pk['participantes']);
+    $estado = estadoPasanaku($n, $pk['completo'] ? $n : $pk['entregadas'], $pk['pagados_ronda']);
+    $names = array_column($pk['participantes'], 'nombre');
+  ?>
+    <a href="?page=pasanaku&action=detail&id=<?= (int)$pk['id'] ?>" class="pk-item" data-testid="pk-card-<?= (int)$pk['id'] ?>">
+      <div class="pk-top">
+        <div style="flex:1;min-width:0">
+          <div class="pk-name clamp2"><?= e($pk['nombre']) ?></div>
+          <div class="pk-meta">
+            <span class="amt num"><?= formatBs($pk['monto_contribucion']) ?></span><span>por ronda</span>
+            <span aria-hidden="true">·</span><span><?= PERIODOS[$pk['periodo']] ?? e($pk['periodo']) ?></span>
+          </div>
+        </div>
+        <?= statusChip($estado) ?>
       </div>
-      <div class="pk-card-round">
-        <span class="status-dot dot-active"></span>
-        Ronda <?= $pk['ronda_actual'] ?> de <?= $n ?> ·
-        <span style="text-transform:capitalize"><?= $pk['periodo'] ?></span>
+
+      <?php if ($n > 0): ?>
+      <div>
+        <div class="pk-prog-row">
+          <span><strong>Ronda <?= $pk['ronda_actual'] ?></strong> <span class="muted">de <?= $n ?></span></span>
+          <span class="muted"><?= $pk['entregadas'] ?> <?= $pk['entregadas'] === 1 ? 'entregada' : 'entregadas' ?></span>
+        </div>
+        <div class="pk-progress" role="progressbar" aria-label="Rondas entregadas" aria-valuemin="0" aria-valuemax="<?= $n ?>" aria-valuenow="<?= $pk['entregadas'] ?>">
+          <span style="width:<?= round(min($pk['entregadas'], $n) / $n * 100) ?>%"></span>
+        </div>
       </div>
-      <div class="pk-card-next">
-        Próximo receptor:
-        <strong><?= $receptor ? htmlspecialchars($receptor['nombre']) : '—' ?></strong>
-      </div>
-      <div class="progress-bar-wrap">
-        <div class="progress-bar-fill" style="width:<?= $pct ?>%"></div>
-      </div>
-      <div class="progress-label">
-        <span><strong><?= $pagados ?>/<?= $n ?></strong> pagaron</span>
-        <span><?= $pct ?>%</span>
+      <?php else: ?>
+      <div class="pk-alert pk-alert-gray" style="margin:0"><i class="bi bi-person-plus" aria-hidden="true"></i><div>Agrega participantes para iniciar las rondas.</div></div>
+      <?php endif; ?>
+
+      <div class="pk-foot">
+        <div class="avatar-stack">
+          <?php foreach (array_slice($names, 0, 4) as $nm) echo avatar($nm, 'sm'); ?>
+          <?php if (count($names) > 4): ?><span class="avatar sm more">+<?= count($names) - 4 ?></span><?php endif; ?>
+          <?php if (!$names): ?><span class="muted" style="font-size:12.5px">0 participantes</span><?php endif; ?>
+        </div>
+        <?php if ($pk['completo']): ?>
+          <div class="pk-next"><i class="bi bi-stars" style="color:var(--a-700)" aria-hidden="true"></i><strong>Todas las rondas entregadas</strong></div>
+        <?php elseif ($pk['receptor']): ?>
+          <div class="pk-next"><span>Recibe:</span><strong class="ellipsis"><?= e($pk['receptor']['nombre']) ?></strong></div>
+        <?php endif; ?>
       </div>
     </a>
+  <?php endforeach; ?>
   </div>
-<?php endforeach; ?>
-</div>
 
 <?php endif; ?>
 

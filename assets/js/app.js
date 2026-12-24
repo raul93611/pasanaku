@@ -1,268 +1,387 @@
-// Pasanaku — app.js
+// Pasanaku — app.js (no build step; SortableJS comes from the CDN)
 
-// ── MOBILE SIDEBAR ──────────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
-  const toggle  = document.getElementById('sidebar-toggle');
-  const sidebar = document.querySelector('.sidebar');
-  const overlay = document.querySelector('.sidebar-overlay');
+const fmtBs = n => 'Bs ' + Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const SPINNER = '<span class="spinner" aria-hidden="true"></span>';
 
-  function closeSidebar() {
-    sidebar?.classList.remove('open');
-    overlay?.classList.remove('open');
-  }
-
-  toggle?.addEventListener('click', () => {
-    sidebar?.classList.toggle('open');
-    overlay?.classList.toggle('open');
+async function postForm(url, params) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params instanceof URLSearchParams ? params : new URLSearchParams(params),
   });
-
-  overlay?.addEventListener('click', closeSidebar);
-
-  // Auto-close flash messages
-  setTimeout(() => {
-    document.querySelectorAll('.flash-msg').forEach(el => {
-      el.style.transition = 'opacity 0.5s';
-      el.style.opacity = '0';
-      setTimeout(() => el.remove(), 500);
-    });
-  }, 4000);
-});
-
-// ── TOAST ───────────────────────────────────────────────────────────────────
-function showToast(msg, type = 'success') {
-  let container = document.querySelector('.toast-container');
-  if (!container) {
-    container = document.createElement('div');
-    container.className = 'toast-container';
-    document.body.appendChild(container);
-  }
-  const icons = { success: 'check-circle', warning: 'exclamation-triangle', error: 'x-circle', info: 'info-circle' };
-  const toast = document.createElement('div');
-  toast.className = `toast-item ${type}`;
-  toast.innerHTML = `<i class="bi bi-${icons[type] || 'info-circle'}"></i> ${msg}`;
-  container.appendChild(toast);
-  setTimeout(() => {
-    toast.style.transition = 'opacity 0.3s, transform 0.3s';
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateX(20px)';
-    setTimeout(() => toast.remove(), 300);
-  }, 3000);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
 }
 
-// ── MODAL HELPERS ────────────────────────────────────────────────────────────
-function openModal(id) {
-  document.getElementById(id)?.classList.remove('d-none');
+// Put a button into its in-flight state; returns a function that restores it.
+function setLoading(btn, label) {
+  const html = btn.innerHTML;
+  btn.disabled = true;
+  btn.classList.add('is-loading');
+  btn.innerHTML = SPINNER + label;
+  return () => { btn.disabled = false; btn.classList.remove('is-loading'); btn.innerHTML = html; };
 }
+
+// ── TOASTS ──────────────────────────────────────────────────────────────────
+const TOAST_ICONS = { success: 'bi-check-lg', error: 'bi-exclamation-lg', warning: 'bi-exclamation-lg', info: 'bi-info-lg' };
+
+function dismissToast(el) {
+  if (!el || el.classList.contains('is-leaving')) return;
+  el.classList.add('is-leaving');
+  setTimeout(() => el.remove(), 250);
+}
+function armToast(el) {
+  setTimeout(() => dismissToast(el), el.classList.contains('error') ? 5000 : 3200);
+}
+
+function showToast(title, type = 'success', detail = '') {
+  const box = document.querySelector('.toasts');
+  if (!box) return;
+  const el = document.createElement('div');
+  el.className = `pk-toast ${type}`;
+  el.dataset.testid = 'toast';
+  el.innerHTML = `<span class="t-ico"><i class="bi ${TOAST_ICONS[type] || TOAST_ICONS.info}" aria-hidden="true"></i></span>
+    <div class="t-body"><strong></strong>${detail ? '<span></span>' : ''}</div>
+    <button type="button" class="icon-btn" data-dismiss-toast aria-label="Cerrar aviso"><i class="bi bi-x-lg"></i></button>`;
+  el.querySelector('strong').textContent = title;
+  if (detail) el.querySelector('.t-body span').textContent = detail;
+  [...box.children].slice(0, -2).forEach(dismissToast); // keep at most 3
+  box.appendChild(el);
+  armToast(el);
+}
+
+// ── SHEETS (bottom sheet on phone, centred dialog on desktop) ────────────────
+const modalStack = [];
+
+function openModal(id, opener) {
+  const m = document.getElementById(id);
+  if (!m) return;
+  m.classList.add('is-open');
+  m._opener = opener || document.activeElement;
+  modalStack.push(m);
+  document.documentElement.classList.add('modal-open');
+  const first = m.querySelector('[data-autofocus]') || m.querySelector('input:not([type=hidden]):not([disabled]), textarea:not([readonly]), .sheet-foot .pk-btn:not([disabled])');
+  first?.focus({ preventScroll: true });
+}
+
 function closeModal(id) {
-  document.getElementById(id)?.classList.add('d-none');
+  const m = typeof id === 'string' ? document.getElementById(id) : id;
+  if (!m || !m.classList.contains('is-open') || m.dataset.busy) return;
+  m.classList.remove('is-open');
+  modalStack.splice(modalStack.indexOf(m), 1);
+  if (!modalStack.length) document.documentElement.classList.remove('modal-open');
+  m._opener?.focus?.({ preventScroll: true });
 }
 
-// Close modal on overlay click
-document.addEventListener('click', (e) => {
-  if (e.target.classList.contains('modal-overlay')) {
-    e.target.classList.add('d-none');
-  }
+document.addEventListener('click', e => {
+  const open = e.target.closest('[data-open-modal]');
+  if (open) { openModal(open.dataset.openModal, open); return; }
+  const close = e.target.closest('[data-close-modal], .sheet-bg');
+  if (close) { closeModal(close.closest('.sheet-overlay')); return; }
+  const dismiss = e.target.closest('[data-dismiss-toast]');
+  if (dismiss) dismissToast(dismiss.closest('.pk-toast'));
 });
 
-// ── PAY CELL TOGGLE ──────────────────────────────────────────────────────────
-let _pendingPayCell = null;
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && modalStack.length) closeModal(modalStack[modalStack.length - 1]);
+});
 
-function initPayCells() {
-  document.querySelectorAll('.pay-cell[data-part-id]').forEach(cell => {
-    cell.addEventListener('click', () => {
-      const isPaid = cell.classList.contains('pay-paid');
+// Plain form posts: show the in-flight state on the submit button.
+document.addEventListener('submit', e => {
+  const form = e.target;
+  if (!form.matches('[data-loading]') || e.defaultPrevented) return;
+  const btn = form.querySelector('button[type=submit]');
+  if (btn) setLoading(btn, form.dataset.loading);
+  form.closest('.sheet-overlay')?.setAttribute('data-busy', '1');
+});
 
-      if (isPaid) {
-        // Revert immediately — no date needed
-        doTogglePago(cell, null);
-      } else {
-        // Ask for payment date first
-        const nombre = cell.closest('.payment-row')?.querySelector('.payment-row-name')?.textContent?.trim() || '';
-        _pendingPayCell = cell;
-        document.getElementById('pago-nombre-label').textContent = nombre;
-        document.getElementById('pago-fecha-input').value = new Date().toISOString().split('T')[0];
-        document.getElementById('modal-fecha-pago')?.classList.remove('d-none');
-      }
+// ── DETAIL: segmented panels (phone) ────────────────────────────────────────
+function initSegmented() {
+  const seg = document.querySelector('[data-testid=seg]');
+  if (!seg) return;
+  seg.addEventListener('click', e => {
+    const btn = e.target.closest('[data-panel]');
+    if (!btn) return;
+    const name = btn.dataset.panel;
+    seg.querySelectorAll('[data-panel]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('is-active', p.dataset.panelName === name));
+    // Remember the panel in the URL and in the round chips, so a reload or a
+    // round change lands on the same panel.
+    const url = new URL(location.href);
+    url.searchParams.set('tab', name);
+    history.replaceState(null, '', url);
+    document.querySelectorAll('.rchip').forEach(a => {
+      const u = new URL(a.href, location.href);
+      u.searchParams.set('tab', name);
+      a.href = u.toString();
     });
   });
 }
 
-function cancelarPago() {
-  _pendingPayCell = null;
-  document.getElementById('modal-fecha-pago')?.classList.add('d-none');
+function centerActiveRound() {
+  const row = document.querySelector('.rounds');
+  const chip = row?.querySelector('[aria-current="true"]');
+  if (chip) row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
 }
 
-function confirmarPago() {
-  const fecha = document.getElementById('pago-fecha-input')?.value;
-  document.getElementById('modal-fecha-pago')?.classList.add('d-none');
-  if (_pendingPayCell) doTogglePago(_pendingPayCell, fecha);
-  _pendingPayCell = null;
+function currentDetailUrl(extra) {
+  const url = new URL(location.href);
+  Object.entries(extra).forEach(([k, v]) => url.searchParams.set(k, v));
+  return url.toString();
 }
 
-async function doTogglePago(cell, fecha) {
-  const partId     = cell.dataset.partId;
-  const ronda      = cell.dataset.ronda;
-  const pasanakuId = cell.dataset.pasanakuId;
+// ── DETAIL: payment toggle ──────────────────────────────────────────────────
+let pendingPay = null;
 
-  const params = { participante_id: partId, ronda, pasanaku_id: pasanakuId };
-  if (fecha) params.fecha_pago = fecha;
+function renderToggle(btn, paid) {
+  btn.setAttribute('aria-checked', String(paid));
+  btn.innerHTML = paid
+    ? '<i class="bi bi-check-circle-fill" aria-hidden="true"></i>Pagado'
+    : '<i class="bi bi-circle" aria-hidden="true"></i>Pendiente';
+}
 
-  try {
-    const res = await fetch('?page=pasanaku&action=togglePago', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(params)
+// Every element that depends on the paid count of the shown round.
+function syncPaymentUI(pagados) {
+  const panel = document.getElementById('pagos-panel');
+  if (!panel) return;
+  const total = Number(panel.dataset.total);
+  const monto = Number(panel.dataset.monto);
+  const faltan = total - pagados;
+  const pct = total ? Math.round(pagados / total * 100) + '%' : '0%';
+  const set = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
+
+  set('[data-testid=pagos-count]', el => { el.textContent = `${pagados} de ${total} pagaron`; });
+  set('[data-testid=seg-count]', el => { el.textContent = `${pagados}/${total}`; });
+  set('#recaudado-amount', el => { el.textContent = fmtBs(pagados * monto); });
+  set('#pagos-pct, #entrega-pct', el => {
+    el.style.width = pct;
+    el.parentElement.classList.toggle('amber', faltan > 0);
+    el.parentElement.setAttribute('aria-valuenow', pagados);
+  });
+  set('#entrega-pagados', el => { el.textContent = `${pagados} de ${total}`; });
+  set('[data-testid=entrega-faltan]', el => {
+    el.className = 'chip ' + (faltan > 0 ? 'chip-amber' : 'chip-green');
+    el.innerHTML = faltan > 0 ? '' : '<i class="bi bi-check-lg" aria-hidden="true"></i>';
+    el.append(faltan > 0 ? `Faltan ${faltan}` : 'Completo');
+  });
+  set('#btn-registrar-entrega', el => { el.disabled = faltan > 0; });
+  set('#entrega-hint', el => {
+    el.hidden = faltan <= 0;
+    el.textContent = `Se habilita cuando todos hayan pagado (${faltan} ${faltan === 1 ? 'pendiente' : 'pendientes'}).`;
+  });
+  // The header status chip follows the round in progress only.
+  if (panel.dataset.enCurso === '1') {
+    set('[data-testid=detail-head] [data-testid=status-chip]', el => {
+      if (faltan <= 0) { el.className = 'chip chip-green'; el.innerHTML = '<span class="dot"></span>'; el.append('Listo para entregar'); }
+      else { el.className = 'chip chip-amber'; el.innerHTML = '<span class="dot"></span>'; el.append(`${faltan} ${faltan === 1 ? 'pago pendiente' : 'pagos pendientes'}`); }
     });
-    const data = await res.json();
-    if (!data.ok) return;
+  }
+}
 
-    const isRecipient = cell.dataset.recipient === '1';
-    if (data.pagado) {
-      cell.className = 'pay-cell pay-paid';
-      cell.innerHTML = '<i class="bi bi-check-lg"></i>';
-    } else if (isRecipient) {
-      cell.className = 'pay-cell pay-recipient';
-      cell.innerHTML = '<i class="bi bi-star-fill" style="font-size:12px"></i>';
-    } else {
-      cell.className = 'pay-cell pay-pending';
-      cell.innerHTML = '<i class="bi bi-clock"></i>';
-    }
+async function doTogglePago(btn, fecha) {
+  const row = btn.closest('.pay-row');
+  const params = { participante_id: btn.dataset.partId, ronda: btn.dataset.ronda, pasanaku_id: btn.dataset.pasanakuId };
+  if (fecha) params.fecha_pago = fecha;
+  const wasPaid = btn.getAttribute('aria-checked') === 'true';
 
-    // Show/hide payment date below name
-    const fechaEl = document.getElementById('fecha-' + partId);
+  btn.disabled = true;
+  btn.innerHTML = SPINNER + 'Guardando';
+  try {
+    const data = await postForm('?page=pasanaku&action=togglePago', params);
+    if (!data.ok) throw new Error('not ok');
+    renderToggle(btn, data.pagado);
+    const fechaEl = row.querySelector('.pay-date');
     if (fechaEl) {
+      fechaEl.hidden = !data.pagado;
       if (data.pagado && data.fecha_pago) {
         const [y, m, d] = data.fecha_pago.split('-');
-        fechaEl.textContent    = d + '/' + m + '/' + y;
-        fechaEl.style.display  = '';
-      } else {
-        fechaEl.textContent    = '';
-        fechaEl.style.display  = 'none';
+        fechaEl.textContent = `Pagó el ${d}/${m}/${y}`;
       }
     }
-
-    // Update center panel counts
-    const countEl = document.getElementById('pagados-count');
-    const totalEl = document.getElementById('total-count');
-    if (countEl && totalEl) {
-      const n     = data.pagados_count;
-      const total = parseInt(totalEl.textContent);
-      countEl.textContent = n;
-      const pct    = Math.round((n / total) * 100);
-      const pctBar = document.getElementById('pagados-pct');
-      if (pctBar) pctBar.style.width = pct + '%';
-      const montoBase    = parseInt(document.getElementById('monto-base')?.value || 0);
-      const recaudadoEl  = document.getElementById('recaudado-amount');
-      if (recaudadoEl && montoBase) recaudadoEl.textContent = 'Bs ' + (n * montoBase).toLocaleString();
-
-      // Update right-panel Entrega section
-      const elPagaron    = document.getElementById('entrega-pagaron-count');
-      const elPendientes = document.getElementById('entrega-pendientes-count');
-      const elHintCount  = document.getElementById('entrega-hint-count');
-      const elHint       = document.getElementById('entrega-hint');
-      const btnEntrega   = document.getElementById('btn-registrar-entrega');
-      if (elPagaron)    elPagaron.textContent    = n;
-      if (elPendientes) elPendientes.textContent  = total - n;
-      if (elHintCount)  elHintCount.textContent   = total - n;
-      if (elHint)       elHint.style.display      = n >= total ? 'none' : '';
-      if (btnEntrega)   btnEntrega.disabled        = n < total;
-    }
-
-    showToast(data.pagado ? 'Pago registrado' : 'Pago revertido', data.pagado ? 'success' : 'warning');
+    syncPaymentUI(data.pagados_count);
+    const nombre = row.querySelector('.p-name')?.textContent.trim() || '';
+    showToast(data.pagado ? 'Pago registrado' : 'Pago revertido', data.pagado ? 'success' : 'warning', `${nombre} · Ronda ${btn.dataset.ronda}`);
   } catch (err) {
-    showToast('Error al actualizar pago', 'error');
+    renderToggle(btn, wasPaid);
+    showToast('No se pudo guardar el pago', 'error', 'Revisa tu conexión e intenta de nuevo.');
+  } finally {
+    btn.disabled = false;
   }
 }
 
-// ── SORTABLE (drag & drop) ───────────────────────────────────────────────────
+function initPayToggles() {
+  document.querySelectorAll('.pay-toggle[data-part-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.getAttribute('aria-checked') === 'true') { doTogglePago(btn, null); return; }
+      pendingPay = btn;
+      const nombre = btn.closest('.pay-row')?.querySelector('.p-name')?.textContent.trim() || '';
+      document.getElementById('pago-nombre-label').textContent = nombre;
+      const input = document.getElementById('pago-fecha-input');
+      input.value = input.max;
+      openModal('modal-fecha-pago', btn);
+    });
+  });
+  document.getElementById('modal-fecha-pago')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const fecha = document.getElementById('pago-fecha-input').value;
+    const btn = pendingPay;
+    pendingPay = null;
+    closeModal('modal-fecha-pago');
+    if (btn) doTogglePago(btn, fecha);
+  });
+}
+
+// ── DETAIL: drag & drop through the handle only ─────────────────────────────
 function initSortable() {
   const list = document.getElementById('sortable-participants');
   if (!list || typeof Sortable === 'undefined') return;
-
   Sortable.create(list, {
-    handle: '.drag-handle',
+    handle: '.handle:not(.locked)',
+    draggable: '.prow',
     animation: 150,
-    ghostClass: 'sortable-ghost',
-    onEnd: async () => {
-      const ids = [...list.querySelectorAll('[data-part-id]')].map(el => el.dataset.partId);
-      const pasanakuId = list.dataset.pasanakuId;
-
+    onEnd: async evt => {
+      if (evt.oldIndex === evt.newIndex) return;
+      const body = new URLSearchParams();
+      list.querySelectorAll('[data-part-id]').forEach(el => body.append('orden[]', el.dataset.partId));
+      body.append('pasanaku_id', list.dataset.pasanakuId);
       try {
-        const body = new URLSearchParams();
-        ids.forEach((id, i) => body.append('orden[]', id));
-        body.append('pasanaku_id', pasanakuId);
-
-        const res = await fetch('?page=pasanaku&action=reordenar', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body
-        });
-        const data = await res.json();
-        if (data.ok) {
-          showToast('Orden actualizado', 'success');
-          setTimeout(() => location.reload(), 800);
-        }
+        const data = await postForm('?page=pasanaku&action=reordenar', body);
+        if (!data.ok) throw new Error('not ok');
+        showToast('Orden actualizado');
+        // Receptor badges, round chips and the entrega panel all derive from the
+        // order on the server: reload instead of recomputing them here.
+        setTimeout(() => location.reload(), 800);
       } catch (err) {
-        showToast('Error al guardar orden', 'error');
+        showToast('No se pudo guardar el orden', 'error', 'Se restaurará el orden anterior.');
+        setTimeout(() => location.reload(), 1500);
       }
+    },
+  });
+}
+
+// ── DETAIL: entrega ─────────────────────────────────────────────────────────
+function initEntrega() {
+  const btn = document.getElementById('btn-registrar-entrega');
+  const modal = document.getElementById('modal-entrega');
+  if (!btn || !modal) return;
+  btn.addEventListener('click', () => {
+    const notas = document.getElementById('entrega-notas')?.value.trim() || '';
+    const wrap = modal.querySelector('[data-notes-preview]');
+    wrap.hidden = !notas;
+    wrap.querySelector('.notes-ro').textContent = notas;
+    openModal('modal-entrega', btn);
+  });
+  modal.querySelector('[data-testid=confirm-entrega]').addEventListener('click', async e => {
+    const confirm = e.currentTarget;
+    const restore = setLoading(confirm, 'Registrando…');
+    modal.dataset.busy = '1';
+    try {
+      const data = await postForm('?page=pasanaku&action=registrarEntrega', {
+        pasanaku_id: confirm.dataset.pasanakuId,
+        participante_id: confirm.dataset.partId,
+        ronda: confirm.dataset.ronda,
+        notas: document.getElementById('entrega-notas')?.value ?? '',
+      });
+      if (!data.ok) throw new Error(data.msg || 'Error al registrar entrega');
+      showToast('Entrega registrada', 'success', confirm.dataset.resumen);
+      setTimeout(() => location.assign(currentDetailUrl({ ronda: confirm.dataset.ronda, tab: 'entrega' })), 900);
+    } catch (err) {
+      delete modal.dataset.busy;
+      restore();
+      closeModal(modal);
+      showToast('No se pudo registrar la entrega', 'error', err.message === 'Failed to fetch' ? 'Error de conexión.' : err.message);
     }
   });
 }
 
-// ── ENTREGA CONFIRM ──────────────────────────────────────────────────────────
-function confirmarEntrega() {
-  document.getElementById('modal-entrega')?.classList.remove('d-none');
+// ── DETAIL: add / remove participants ───────────────────────────────────────
+function initParticipantes() {
+  const add = document.getElementById('modal-add-participante');
+  add?.addEventListener('change', () => {
+    const n = add.querySelectorAll('input[type=checkbox]:checked').length;
+    add.querySelector('#add-count-label').textContent =
+      n === 0 ? 'Ninguna seleccionada' : n === 1 ? '1 persona seleccionada' : n + ' personas seleccionadas';
+    add.querySelector('#btn-add-submit').disabled = n === 0;
+  });
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-remove-part]');
+    if (!btn) return;
+    const m = document.getElementById('modal-remove-part');
+    m.querySelector('[name=participante_id]').value = btn.dataset.removePart;
+    m.querySelector('[data-nombre]').textContent = btn.dataset.nombre;
+    openModal('modal-remove-part', btn);
+  });
 }
-function cancelarEntrega() {
-  document.getElementById('modal-entrega')?.classList.add('d-none');
-}
-async function submitEntrega(pasanakuId, participanteId, ronda) {
-  try {
-    const notas = document.getElementById('entrega-notas')?.value ?? '';
-    const res = await fetch('?page=pasanaku&action=registrarEntrega', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ pasanaku_id: pasanakuId, participante_id: participanteId, ronda, notas })
-    });
-    const data = await res.json();
-    if (data.ok) {
-      cancelarEntrega();
-      showToast('¡Entrega registrada exitosamente!', 'success');
-      setTimeout(() => location.reload(), 1200);
-    } else {
-      showToast(data.msg || 'Error al registrar entrega', 'error');
-      cancelarEntrega();
-    }
-  } catch (err) {
-    showToast('Error de conexión', 'error');
-    cancelarEntrega();
+
+// ── PERSONAS ────────────────────────────────────────────────────────────────
+function initPersonas() {
+  const search = document.getElementById('persona-search');
+  if (search) {
+    const items = [...document.querySelectorAll('[data-search]')];
+    const empty = document.querySelector('[data-testid=personas-no-results]');
+    const count = document.getElementById('personas-count');
+    const filter = () => {
+      const q = search.value.trim().toLowerCase();
+      const shown = new Set();
+      items.forEach(el => {
+        const hit = el.dataset.search.includes(q);
+        el.hidden = !hit;
+        if (hit) shown.add(el.dataset.id);
+      });
+      empty.hidden = shown.size > 0;
+      empty.querySelector('[data-query]').textContent = search.value.trim();
+      document.querySelectorAll('[data-results]').forEach(el => { el.hidden = shown.size === 0; });
+      count.textContent = q ? `${shown.size} ${shown.size === 1 ? 'resultado' : 'resultados'}` : count.dataset.all;
+    };
+    search.addEventListener('input', filter);
+    document.querySelector('[data-clear-search]')?.addEventListener('click', () => { search.value = ''; filter(); search.focus(); });
   }
+
+  document.addEventListener('click', e => {
+    const edit = e.target.closest('[data-edit-persona]');
+    if (edit) {
+      const m = document.getElementById('modal-edit-persona');
+      m.querySelector('[name=id]').value = edit.dataset.id;
+      m.querySelector('[name=nombre]').value = edit.dataset.nombre;
+      m.querySelector('[name=telefono]').value = edit.dataset.telefono || '';
+      openModal('modal-edit-persona', edit);
+      return;
+    }
+    const del = e.target.closest('[data-delete-persona]');
+    if (del) {
+      const m = document.getElementById('modal-delete-persona');
+      const grupos = Number(del.dataset.grupos);
+      m.querySelector('[name=id]').value = del.dataset.id;
+      m.querySelectorAll('[data-nombre]').forEach(el => { el.textContent = del.dataset.nombre; });
+      m.querySelector('[data-grupos]').textContent = grupos === 1 ? '1 pasanaku activo' : `${grupos} pasanakus activos`;
+      m.querySelectorAll('[data-if-blocked]').forEach(el => { el.hidden = grupos === 0; });
+      m.querySelectorAll('[data-if-free]').forEach(el => { el.hidden = grupos > 0; });
+      openModal('modal-delete-persona', del);
+    }
+  });
 }
 
-// ── PERSONA MODALS ───────────────────────────────────────────────────────────
-function openEditPersona(id, nombre, telefono) {
-  const modal = document.getElementById('modal-edit-persona');
-  if (!modal) return;
-  modal.querySelector('[name="id"]').value     = id;
-  modal.querySelector('[name="nombre"]').value  = nombre;
-  modal.querySelector('[name="telefono"]').value = telefono || '';
-  modal.classList.remove('d-none');
-}
-function openDeletePersona(id, nombre) {
-  const modal = document.getElementById('modal-delete-persona');
-  if (!modal) return;
-  modal.querySelector('[name="id"]').value = id;
-  modal.querySelector('.delete-persona-name').textContent = nombre;
-  modal.classList.remove('d-none');
+// ── LOGIN ───────────────────────────────────────────────────────────────────
+function initLogin() {
+  const toggle = document.querySelector('[data-toggle-password]');
+  toggle?.addEventListener('click', () => {
+    const input = document.getElementById(toggle.dataset.togglePassword);
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    toggle.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    toggle.querySelector('i').className = 'bi ' + (show ? 'bi-eye-slash' : 'bi-eye');
+  });
 }
 
-// ── ADD PARTICIPANTE MODAL ───────────────────────────────────────────────────
-function openAddParticipante() {
-  document.getElementById('modal-add-participante')?.classList.remove('d-none');
-}
-
-// ── INIT ─────────────────────────────────────────────────────────────────────
+// ── INIT ────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  initPayCells();
+  document.querySelectorAll('.toasts .pk-toast').forEach(armToast);
+  initSegmented();
+  centerActiveRound();
+  initPayToggles();
   initSortable();
+  initEntrega();
+  initParticipantes();
+  initPersonas();
+  initLogin();
 });

@@ -1,164 +1,114 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= htmlspecialchars($pageTitle ?? 'Pasanaku') ?> — Gestor de Ahorros</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="<?= BASE_URL ?>assets/css/app.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/app.css') ?>" rel="stylesheet">
-</head>
-<body>
-
 <?php
+/* App shell: light sidebar (≥992px), topbar, bottom tab bar + FAB (<992px), toasts.
+   Views set, before requiring this file:
+     $pageTitle  raw page title (escaped once, here)
+     $backUrl    optional: shows a back button in the topbar
+     $crumb      optional: small label above the title on desktop
+     $hideTabbar optional: true on full-screen forms (create/edit)
+     $topAction  optional: ['label', 'icon', 'href' => url | 'modal' => id]
+     $showFab    optional: floating "Nuevo pasanaku" on phones */
+require __DIR__ . '/head.php';
+require_once __DIR__ . '/../../models/Pasanaku.php';
+
 $currentPage   = $_GET['page']   ?? 'dashboard';
 $currentAction = $_GET['action'] ?? 'index';
-$currentPkId   = $_GET['id']     ?? null;
+$currentPkId   = (int)($_GET['id'] ?? 0);
 $adminNombre   = $_SESSION['admin_nombre'] ?? 'Admin';
 $adminEmail    = $_SESSION['admin_email']  ?? '';
 
-function initials(string $name): string {
-  $parts = explode(' ', trim($name));
-  $ini = '';
-  foreach (array_slice($parts, 0, 2) as $p) { $ini .= mb_strtoupper(mb_substr($p, 0, 1)); }
-  return $ini ?: '?';
-}
-function formatBs(float $n): string { return 'Bs ' . number_format($n, 0, ',', '.'); }
+$tabs = [
+  'inicio'    => ['Inicio',    'bi-house',         'bi-house-fill',        '?page=dashboard'],
+  'personas'  => ['Personas',  'bi-people',        'bi-people-fill',       '?page=personas'],
+  'historial' => ['Historial', 'bi-clock-history', 'bi-clock-history',     '?page=historial'],
+  'perfil'    => ['Perfil',    'bi-person-circle', 'bi-person-circle',     '?page=perfil'],
+];
+$activeTab = ['personas' => 'personas', 'historial' => 'historial', 'perfil' => 'perfil'][$currentPage] ?? 'inicio';
+$navPasanakus = Pasanaku::activos();
+
+$renderAction = function (array $a, string $class, bool $iconOnly) {
+  $inner = '<i class="bi ' . $a['icon'] . '" aria-hidden="true"></i>' . ($iconOnly ? '' : e($a['label']));
+  $label = $iconOnly ? ' aria-label="' . e($a['label']) . '"' : '';
+  $tid = $iconOnly ? 'topbar-phone-action' : 'topbar-action';
+  if (!empty($a['modal'])) {
+    return '<button type="button" class="' . $class . '" data-open-modal="' . e($a['modal']) . '" data-testid="' . $tid . '"' . $label . '>' . $inner . '</button>';
+  }
+  return '<a href="' . e($a['href']) . '" class="' . $class . '" data-testid="' . $tid . '"' . $label . '>' . $inner . '</a>';
+};
 ?>
+<body class="<?= !empty($hideTabbar) ? 'no-tabbar' : 'has-tabbar' ?>">
 
-<!-- MOBILE TOPBAR -->
-<div class="mobile-topbar">
-  <div class="mobile-brand">
-    <div class="brand-icon" style="width:28px;height:28px;font-size:14px;border-radius:8px">
-      <i class="bi bi-coin"></i>
-    </div>
-    Pasanaku
-  </div>
-  <div class="d-flex align-items-center gap-2">
-    <?php if ($currentPage === 'dashboard' || ($currentPage === 'pasanaku' && $currentAction === '')): ?>
-      <a href="?page=pasanaku&action=create" class="btn-pk-primary" style="font-size:12px;padding:6px 10px">
-        <i class="bi bi-plus-lg"></i> Nuevo
-      </a>
-    <?php elseif ($currentPage === 'personas'): ?>
-      <button class="btn-pk-primary" style="font-size:12px;padding:6px 10px" onclick="openModal('modal-nueva-persona')">
-        <i class="bi bi-person-plus"></i>
-      </button>
-    <?php endif; ?>
-    <button class="btn-icon" id="sidebar-toggle"
-      style="background:transparent;border:none;color:#fff;font-size:20px">
-      <i class="bi bi-list"></i>
-    </button>
-  </div>
-</div>
-
-<div class="sidebar-overlay"></div>
-
-<div class="app-shell">
-  <!-- SIDEBAR -->
-  <nav class="sidebar">
-    <div class="sidebar-brand">
-      <div class="brand-name">
-        <div class="brand-icon"><i class="bi bi-coin"></i></div>
-        Pasanaku
-      </div>
-    </div>
-
-    <div class="sidebar-nav">
-      <div class="nav-section-label">Principal</div>
-
-      <a href="?page=dashboard" class="nav-item-btn <?= $currentPage === 'dashboard' ? 'active' : '' ?>">
-        <i class="bi bi-grid"></i> Dashboard
-      </a>
-      <a href="?page=pasanaku" class="nav-item-btn <?= ($currentPage === 'pasanaku' && $currentAction !== 'detail') ? 'active' : '' ?>">
-        <i class="bi bi-people-fill"></i> Mis Pasanakus
-      </a>
-      <a href="?page=personas" class="nav-item-btn <?= $currentPage === 'personas' ? 'active' : '' ?>">
-        <i class="bi bi-person-lines-fill"></i> Personas
-      </a>
-      <a href="?page=historial" class="nav-item-btn <?= $currentPage === 'historial' ? 'active' : '' ?>">
-        <i class="bi bi-clock-history"></i> Historial
-      </a>
-
-      <?php
-      require_once __DIR__ . '/../../models/Pasanaku.php';
-      $navPasanakus = Pasanaku::activos();
-      if ($navPasanakus):
-      ?>
-      <div class="nav-section-label" style="margin-top:8px">Grupos activos</div>
-      <?php foreach ($navPasanakus as $navPk): ?>
-      <a href="?page=pasanaku&action=detail&id=<?= $navPk['id'] ?>"
-        class="nav-item-btn <?= ($currentPage === 'pasanaku' && $currentAction === 'detail' && (int)$currentPkId === $navPk['id']) ? 'active' : '' ?>">
-        <i class="bi bi-collection"></i>
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= htmlspecialchars($navPk['nombre']) ?></span>
-      </a>
-      <?php endforeach; ?>
-      <?php endif; ?>
-
-      <div style="padding:12px 20px 0">
-        <a href="?page=pasanaku&action=create" class="btn-pk-outline btn-pk-outline-sidebar w-100 justify-content-center" style="font-size:12px">
-          <i class="bi bi-plus-circle"></i> Nuevo pasanaku
+<aside class="sidebar" aria-label="Navegación principal" data-testid="sidebar">
+  <a href="?page=dashboard" class="logo side-logo"><span class="logo-mark"><i class="bi bi-coin" aria-hidden="true"></i></span>Pasanaku</a>
+  <div class="side-scroll">
+    <nav class="side-nav">
+      <?php foreach ($tabs as $id => [$label, $icon, $iconOn, $href]): ?>
+        <a href="<?= $href ?>" class="side-item" <?= $activeTab === $id ? 'aria-current="page"' : '' ?>>
+          <i class="bi <?= $activeTab === $id ? $iconOn : $icon ?>" aria-hidden="true"></i><?= $label ?>
         </a>
-      </div>
-    </div>
+      <?php endforeach; ?>
+    </nav>
+    <?php if ($navPasanakus): ?>
+      <div class="side-label">Pasanakus activos</div>
+      <nav class="side-nav" aria-label="Pasanakus activos">
+        <?php foreach ($navPasanakus as $navPk):
+          $isCur = $currentPage === 'pasanaku' && in_array($currentAction, ['detail', 'edit'], true) && $currentPkId === (int)$navPk['id']; ?>
+          <a href="?page=pasanaku&action=detail&id=<?= (int)$navPk['id'] ?>" class="side-item side-pk" <?= $isCur ? 'aria-current="page"' : '' ?>>
+            <span class="dot" aria-hidden="true"></span><span class="ellipsis"><?= e($navPk['nombre']) ?></span>
+          </a>
+        <?php endforeach; ?>
+      </nav>
+    <?php endif; ?>
+    <a href="?page=pasanaku&action=create" class="pk-btn pk-btn-secondary side-new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nuevo pasanaku</a>
+  </div>
+  <div class="side-foot">
+    <?= avatar($adminNombre) ?>
+    <div class="who"><strong class="ellipsis"><?= e($adminNombre) ?></strong><span class="ellipsis"><?= e($adminEmail) ?></span></div>
+    <a href="?page=logout" class="icon-btn sm" aria-label="Cerrar sesión" title="Cerrar sesión"><i class="bi bi-box-arrow-right"></i></a>
+  </div>
+</aside>
 
-    <div class="sidebar-footer">
-      <div class="user-chip">
-        <div class="user-avatar"><?= initials($adminNombre) ?></div>
-        <div style="min-width:0">
-          <div style="font-weight:600;font-size:13px"><?= htmlspecialchars($adminNombre) ?></div>
-          <div style="font-size:11px;opacity:0.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= htmlspecialchars($adminEmail) ?></div>
-        </div>
-        <div class="d-flex gap-1 ms-auto">
-          <a href="?page=perfil" class="btn-icon" style="background:transparent;border:none;color:rgba(255,255,255,0.5)" title="Perfil">
-            <i class="bi bi-person-gear"></i>
-          </a>
-          <a href="?page=logout" class="btn-icon" style="background:transparent;border:none;color:rgba(255,255,255,0.5)" title="Cerrar sesión">
-            <i class="bi bi-box-arrow-right"></i>
-          </a>
-        </div>
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-inner <?= !empty($backUrl) ? 'has-back' : '' ?>">
+      <?php if (!empty($backUrl)): ?>
+        <a href="<?= e($backUrl) ?>" class="icon-btn" aria-label="Volver"><i class="bi bi-chevron-left"></i></a>
+      <?php endif; ?>
+      <div class="topbar-heading">
+        <?php if (!empty($crumb)): ?><span class="crumb ellipsis"><?= e($crumb) ?></span><?php endif; ?>
+        <h1 class="topbar-title"><?= e($pageTitle ?? 'Pasanaku') ?></h1>
       </div>
+      <?php if (!empty($topAction)): ?>
+        <?php if (!empty($topAction['modal'])) echo $renderAction($topAction, 'icon-btn topbar-phone-action', true); ?>
+        <?= $renderAction($topAction, 'pk-btn pk-btn-primary topbar-desk-action', false) ?>
+      <?php endif; ?>
     </div>
+  </header>
+
+  <?php if (empty($hideTabbar)): ?>
+  <nav class="tabbar" aria-label="Navegación principal" data-testid="tabbar">
+    <?php foreach ($tabs as $id => [$label, $icon, $iconOn, $href]): ?>
+      <a href="<?= $href ?>" class="tab" <?= $activeTab === $id ? 'aria-current="page"' : '' ?>>
+        <span class="tab-ico"><i class="bi <?= $activeTab === $id ? $iconOn : $icon ?>" aria-hidden="true"></i></span><?= $label ?>
+      </a>
+    <?php endforeach; ?>
   </nav>
+  <?php endif; ?>
 
-  <!-- MAIN CONTENT -->
-  <div class="main-content">
-    <!-- TOPBAR -->
-    <div class="topbar">
-      <div class="topbar-title">
-        <?php if (($currentPage === 'pasanaku' && $currentAction === 'detail') || ($currentPage === 'historial' && $currentAction === 'detail')): ?>
-          <a href="?page=<?= $currentPage ?>" class="btn-icon me-1"><i class="bi bi-arrow-left"></i></a>
-        <?php endif; ?>
-        <?= htmlspecialchars($pageTitle ?? 'Dashboard') ?>
-      </div>
-      <div class="topbar-actions">
-        <?php if ($currentPage === 'dashboard'): ?>
-          <a href="?page=pasanaku&action=create" class="btn-pk-primary">
-            <i class="bi bi-plus-lg"></i> Nuevo
-          </a>
-        <?php elseif ($currentPage === 'personas'): ?>
-          <button class="btn-pk-primary" onclick="openModal('modal-nueva-persona')">
-            <i class="bi bi-person-plus"></i> Nueva persona
-          </button>
-        <?php endif; ?>
-      </div>
-    </div>
+  <?php if (!empty($showFab)): ?>
+  <a href="?page=pasanaku&action=create" class="fab" data-testid="fab"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nuevo pasanaku</a>
+  <?php endif; ?>
 
-    <!-- FLASH MESSAGES -->
-    <div style="padding:0 24px">
-    <?php if (!empty($_SESSION['flash'])): ?>
-      <div class="flash-msg success mt-3">
-        <i class="bi bi-check-circle-fill"></i>
-        <?= htmlspecialchars($_SESSION['flash']) ?>
+  <!-- Flash messages arrive as toasts; app.js adds timers and close buttons. -->
+  <div class="toasts" role="status" aria-live="polite" data-testid="toasts">
+    <?php foreach (['flash' => 'success', 'flash_error' => 'error'] as $key => $type):
+      if (empty($_SESSION[$key])) continue; ?>
+      <div class="pk-toast <?= $type ?>" data-testid="toast">
+        <span class="t-ico"><i class="bi <?= $type === 'success' ? 'bi-check-lg' : 'bi-exclamation-lg' ?>" aria-hidden="true"></i></span>
+        <div class="t-body"><strong><?= e($_SESSION[$key]) ?></strong></div>
+        <button type="button" class="icon-btn" data-dismiss-toast aria-label="Cerrar aviso"><i class="bi bi-x-lg"></i></button>
       </div>
-      <?php unset($_SESSION['flash']); ?>
-    <?php endif; ?>
-    <?php if (!empty($_SESSION['flash_error'])): ?>
-      <div class="flash-msg error mt-3">
-        <i class="bi bi-exclamation-circle-fill"></i>
-        <?= htmlspecialchars($_SESSION['flash_error']) ?>
-      </div>
-      <?php unset($_SESSION['flash_error']); ?>
-    <?php endif; ?>
-    </div>
+      <?php unset($_SESSION[$key]); ?>
+    <?php endforeach; ?>
+  </div>
 
-    <div class="page-body screen-enter">
+  <main class="content">
